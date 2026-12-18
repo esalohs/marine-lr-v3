@@ -1,0 +1,45 @@
+{
+  "generated_by": "wtw-agentic-de init (do not edit; change project.yaml and rerun)",
+  "request": "Give us marine cargo loss ratio by underwriting year, client and conveyance, gross and net of recoveries, in original currency and USD. Track general average claims separately.",
+  "systems": [
+    {
+      "name": "Claims and policy sources",
+      "schemas": [
+        "crb_we_di_uat.raw",
+        "crb_we_di_uat.published"
+      ]
+    }
+  ],
+  "controls": [
+    {
+      "name": "client_incurred_claims",
+      "path": "/Volumes/crb_we_marine_uat/controls/reconciliation/claims/incurred_by_client/",
+      "format": "csv",
+      "authority": "authoritative",
+      "keys": [
+        "client_id",
+        "underwriting_year",
+        "currency_code"
+      ],
+      "measures": [
+        "incurred",
+        "paid",
+        "outstanding"
+      ],
+      "currency": "native",
+      "as_of": "2026-12-10",
+      "tolerance": {
+        "relative": 0.001,
+        "absolute": 1.0
+      }
+    }
+  ],
+  "destination": {
+    "catalog": "crb_we_marine_uat",
+    "transform_schema": "dev_ethan_lee_transform_v3",
+    "published_schema": "dev_ethan_lee_published_v3",
+    "semantic_schema": "dev_ethan_lee_published_v3"
+  },
+  "pipeline_bundle_dir": "data-pipelines",
+  "pinned_decisions": []
+}

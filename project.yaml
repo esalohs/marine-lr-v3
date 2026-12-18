@@ -1,0 +1,82 @@
+# project.yaml: what this build is for and where it runs. Written by `wtw-agentic-de init`.
+#
+# 1. Replace every value in <angle brackets> (brackets included). Optional sections are commented out.
+# 2. Run `wtw-agentic-de init` again: it checks this file against the workspace, writes the generated
+#    files, offers to commit and push them, and creates your workspace Git folder.
+#
+# Field reference: docs/design/project-yaml.md in the SDK. Worked example: marine_lr.project.yaml.
+# This file is committed: never put secrets or tokens in it.
+version: 1
+
+project:
+  name: marine_lr_v3                    # snake_case id: job names, bundle names
+  domain_name: marine_cargo_loss_ratio
+  # What the business asked for, in their words (at least 20 characters). Drives research, the
+  # benchmark questions and acceptance.
+  request: >-
+    Give us marine cargo loss ratio by underwriting year, client and conveyance, gross and net of
+    recoveries, in original currency and USD. Track general average claims separately.
+  # How the domain works and the decisions that move the answer (at least 20 characters).
+  domain_context: >-
+    Marine cargo loss ratio is incurred loss over earned premium, with claims grouped by conveyance —
+    vessel and voyage, or location for storage — rather than by occurrence, since the limit attaches
+    per conveyance rather than per event. There's normally a single limit subscribed horizontally
+    across carriers rather than a tower, so no allocation up layers is needed; the two decisions that
+    actually move the answer are whether loss is gross or net of recoveries, and whether the
+    denominator is final adjusted premium or still just the deposit, because open covers adjust
+    against declared values at year end. Development is short enough that mature years are genuinely
+    measurable, the exception being general average claims, which take years to adjust and should be
+    tracked as their own population.
+  owners:
+    engineering: [ethan.lee@databricks.com]
+    business: [ethan.lee@databricks.com]   # answers the Gate 3 acceptance questions
+    data: [ethan.lee@databricks.com]            # answers the Gate 1 and Gate 2 data questions
+
+toolkit:
+  sdk_version: 0.1.8                      # the installed wtw-agentic-de
+  genie_build_waves_version: v0.2.0   # the build runner this SDK ships
+
+sources:
+  systems:
+    - name: Claims and policy sources
+      # Schemas to profile (catalog.schema). Profiling proposes the tables; Gate 1 asks you to confirm them.
+      schemas: [crb_we_di_uat.raw, crb_we_di_uat.published]
+      # tables: [<catalog.schema.table>]           # or name tables instead of whole schemas
+
+data_engineering:
+  enabled: true                       # build a pipeline from the sources (false: model the sources as they are)
+  # Optional: totals from the business's own system that the pipeline must reconcile to (Gate 2).
+  reconciliation:
+    controls:
+      - name: client_incurred_claims
+        path: claims/incurred_by_client/
+        format: csv
+        authority: authoritative
+        keys: [client_id, underwriting_year, currency_code]
+        measures: [incurred, paid, outstanding]
+        currency: native
+        as_of: "2026-12-10"
+        tolerance: {relative: 0.001, absolute: 1.00}
+
+build:
+  branch: development                  # the branch you are on; the build commits here, never to main
+  # Optional, after Gate 1: hard limits for the pipeline wave, from the Gate 1 README "Data quality
+  # budget" (rows the design drops or warns on). Unset: the counts are reported, not enforced.
+  # pipeline_budget: {max_failed_records: 5, max_dropped_records: 4}
+
+environments:
+  dev:
+    workspace_host: https://adb-7405610132179364.4.azuredatabricks.net
+    bundle_target: dev
+    # SQL warehouse for profiling and validation. Yours: 5515d771ccfdc65c (Serverless Starter Warehouse); 7e14bb0dbba832f8 (ethan-genie-build-waves-serverless).
+    warehouse_id: 5515d771ccfdc65c
+    # Where the build writes: transform (pipeline) and published (semantic layer) schemas. In the dev
+    # target they get your dev_<user>_ prefix. Existing schemas are used as they are; missing ones are
+    # created (you need CREATE SCHEMA on the catalog). The metric views go to published_schema; add
+    # semantic_schema: <name> to give them their own schema. Catalogs you can see: crb_we_di_uat, crb_we_genie_build_waves_uat, crb_we_marine_uat.
+    destination: {catalog: crb_we_marine_uat, transform_schema: transform_v3, published_schema: published_v3}
+    # The SDK schema your platform admin set up (it holds the SDK wheels and skills).
+    sdk: {catalog: crb_we_genie_build_waves_uat, schema: ontology_sdk_v3}
+    pages_domain: marine_cargo_loss_ratio_v3   # publishes the glossary pages; omit to dry run them
+    controls_root: /Volumes/crb_we_marine_uat/controls/reconciliation   # needed with reconciliation controls
+    # readers: [<group>]                            # who can query the Genie Agents

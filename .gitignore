@@ -1,0 +1,10 @@
+.venv/
+
+# Added by the Genie Ontology SDK scaffold
+.build-status/
+.databricks/
+**/.databricks/
+**/.rendered/
+__pycache__/
+*.pyc
+uv.lock

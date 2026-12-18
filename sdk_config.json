@@ -1,0 +1,27 @@
+{
+  "target_catalog": "crb_we_marine_uat",
+  "target_schema": "published_v3",
+  "domain_name": "marine_cargo_loss_ratio",
+  "domain_context": "Marine cargo loss ratio is incurred loss over earned premium, with claims grouped by conveyance \u2014 vessel and voyage, or location for storage \u2014 rather than by occurrence, since the limit attaches per conveyance rather than per event. There's normally a single limit subscribed horizontally across carriers rather than a tower, so no allocation up layers is needed; the two decisions that actually move the answer are whether loss is gross or net of recoveries, and whether the denominator is final adjusted premium or still just the deposit, because open covers adjust against declared values at year end. Development is short enough that mature years are genuinely measurable, the exception being general average claims, which take years to adjust and should be tracked as their own population.",
+  "source_schemas": [
+    "crb_we_marine_uat.dev_ethan_lee_published_v3"
+  ],
+  "source_catalog_for_reads": "crb_we_marine_uat",
+  "source_schema_for_reads": "dev_ethan_lee_published_v3",
+  "warehouse_id": "5515d771ccfdc65c",
+  "max_metric_views_per_agent": 30,
+  "skills": {
+    "catalog": "crb_we_genie_build_waves_uat",
+    "schema": "ontology_sdk_v3",
+    "ids": [
+      "ontology_agent_curation",
+      "ontology_context_extraction",
+      "ontology_deep_eda",
+      "ontology_domain_research",
+      "ontology_mv_synthesis",
+      "ontology_tuning"
+    ]
+  },
+  "pages_domain_id": "domains/e65630db-b3ed-445e-8f73-c78ba9aa8eb8",
+  "sdk_distribution": "wheel"
+}
