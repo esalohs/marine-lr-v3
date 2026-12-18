@@ -1,0 +1,200 @@
+# Gate 1 (design), round 1 answer sheet for marine_lr_v3. Evidence: README.md in this folder.
+# Fill in every `answer` (now null) and `sign_off`, commit, push, then run `wtw-agentic-de continue`.
+# No cross_system_joins question this round: docs/joins/joins.json has 0 cross-system joins (one system); see README.md#joins.
+version: 1
+gate: design
+round: 1
+build_run_id: "259842305386747"
+created: "2026-12-18"
+readme: README.md
+questions:
+  - id: source_table_scope
+    type: confirm_list
+    question: Which source tables should the pipeline read?
+    context: Session 20 proposed 7 tables to include and 5 to exclude.
+    evidence: README.md#source-table-scope
+    affects: [pipeline_design, transform tables, published tables]
+    items:
+      - value: crb_we_di_uat.raw.pas_policy
+        recommended: include
+        reason: Only source of premium and policy inception (underwriting year); 219 policies.
+        answer: null
+      - value: crb_we_di_uat.published.claim_policy
+        recommended: include
+        reason: Policy bridge from claims to pas_policy (one_to_one, 0 orphans); 219 rows.
+        answer: null
+      - value: crb_we_di_uat.published.loss_claims
+        recommended: include
+        reason: Claim grain with client, policy, dates and status; 223 claims.
+        answer: null
+      - value: crb_we_di_uat.published.loss_claims_financial_detail
+        recommended: include
+        reason: Native-currency incurred, paid, outstanding, recovered; reproduces the control exactly; 447 rows.
+        answer: null
+      - value: crb_we_di_uat.published.claims_stats_claim_lines
+        recommended: include
+        reason: GA split (interest) and the only conveyance candidate (location); amounts not summed (same money as the financial detail).
+        answer: null
+      - value: crb_we_di_uat.raw.client_party
+        recommended: include
+        reason: Client dimension and broker office flag; 48 parties.
+        answer: null
+      - value: crb_we_di_uat.raw.fx_rates
+        recommended: include
+        reason: Only source for USD conversion (EUR, GBP, USD; 4 rate types).
+        answer: null
+      - value: crb_we_di_uat.published.claims_stats_policy_summary
+        recommended: exclude
+        reason: Finished report (USD, policy grain); kept as a cross-check only.
+        answer: null
+      - value: crb_we_di_uat.published.contract_check_results
+        recommended: exclude
+        reason: Upstream pipeline checks, no business data.
+        answer: null
+      - value: crb_we_di_uat.published.report_parse_results
+        recommended: exclude
+        reason: Cached document parsing results, no business data.
+        answer: null
+      - value: crb_we_di_uat.published.test_results
+        recommended: exclude
+        reason: Upstream test evidence, no business data.
+        answer: null
+      - value: crb_we_di_uat.raw.eclipse_loss
+        recommended: exclude
+        reason: Raw movement history; the published claim tables are the curated layer and its totals do not reproduce the control.
+        answer: null
+    add: []
+  - id: system_grouping
+    type: choice
+    question: Should PAS policy data and Eclipse claims data stay one source system, or be treated as two systems?
+    context: One system today, so there are no cross-system joins. Splitting requires changing project.yaml sources.systems, rerunning init and wave d2.
+    evidence: README.md#system-grouping
+    options: [one_system, split_pas_and_eclipse]
+    recommended: one_system
+    affects: [docs/joins/joins.json, Gate 1 join review]
+    answer: null
+    note: null
+  - id: underwriting_year_basis
+    type: choice
+    question: How should the underwriting year be derived?
+    context: No underwriting year column exists. Policy inception year reproduces the control's underwriting_year on 220 of 220 rows.
+    evidence: README.md#underwriting-year-basis
+    options: [policy_inception_year, accident_year]
+    recommended: policy_inception_year
+    affects: [fct_premium, fct_claim_financial, loss_ratio_by_year_client, control reconciliation]
+    answer: null
+    note: null
+  - id: loss_basis
+    type: choice
+    question: Which loss figure should the headline loss ratio use?
+    context: Both gross and net (incurred minus recoveries) are published; recoveries are 0 today so they are equal.
+    evidence: README.md#loss-basis
+    options: [gross_headline_net_also, net_headline_gross_also, gross_only]
+    recommended: gross_headline_net_also
+    affects: [fct_claim_financial, loss_ratio_by_year_client, metric views]
+    answer: null
+    note: null
+  - id: recoveries_source
+    type: data_gap
+    question: Is there a source of recoveries (salvage, subrogation, reinsurance or other) for net loss?
+    context: recovered_total is 0.00 on all 447 financial rows, so net equals gross.
+    evidence: README.md#loss-basis
+    owner: Claims and policy sources data team (Eclipse claims)
+    request: Confirm whether recoveries are really zero for 2021-2025, and if not, provide a table or column with recovery amounts per claim, currency and valuation date.
+    affects: [net_incurred, net_loss_ratio]
+    answer: null
+    location: null
+  - id: premium_basis
+    type: choice
+    question: Which premium should the loss ratio denominator use?
+    context: pas_policy.gross_premium is the only premium figure (136,000,000 USD over 219 policies); there is no deposit versus adjusted split.
+    evidence: README.md#premium-basis
+    options: [gross_premium_as_recorded, wait_for_adjusted_premium]
+    recommended: gross_premium_as_recorded
+    affects: [fct_premium, loss_ratio_by_year_client]
+    answer: null
+    note: null
+  - id: adjusted_premium_source
+    type: data_gap
+    question: Is a final adjusted premium (after open cover declarations) available?
+    context: Open covers adjust against declared values at year end; PAS has one premium value per policy.
+    evidence: README.md#premium-basis
+    owner: PAS policy system owner
+    request: State whether pas_policy.gross_premium is deposit or final adjusted premium, and if it is deposit, provide the adjusted premium per policy (policy_number, premium, currency, adjustment date).
+    affects: [fct_premium, loss_ratio_by_year_client]
+    answer: null
+    location: null
+  - id: premium_original_currency
+    type: data_gap
+    question: Is premium available in its original currency?
+    context: pas_policy.currency_code is USD on all 219 policies while claims are in EUR, GBP and USD, so original-currency loss ratios cannot be computed.
+    evidence: README.md#premium-currency
+    owner: PAS policy system owner
+    request: Confirm whether all policies are written in USD; if not, provide premium per policy in its original currency with the currency code.
+    affects: [fct_premium, original-currency loss ratio]
+    answer: null
+    location: null
+  - id: fx_rate_type
+    type: choice
+    question: Which FX rate type should convert native amounts to USD (latest rate on or before the valuation date)?
+    context: ECLIPSE matches the existing policy summary report (25,233,969.99 USD incurred).
+    evidence: README.md#fx-rate-type
+    options: [ECLIPSE, CLOSE, CRRNT, AVG]
+    recommended: ECLIPSE
+    affects: [fct_claim_financial, fct_premium, loss_ratio_by_year_client]
+    answer: null
+    note: null
+  - id: general_average_rule
+    type: choice
+    question: How should a claim be identified as general average?
+    context: No GA flag exists; one claim has a 'general average' interest line in claims_stats_claim_lines.
+    evidence: README.md#general-average
+    options: [claim_with_ga_interest_line, ga_interest_amount_only, eclipse_description_text]
+    recommended: claim_with_ga_interest_line
+    affects: [claim.is_general_average, loss_ratio_by_year_client population]
+    answer: null
+    note: null
+  - id: conveyance_source
+    type: choice
+    question: What should the design use for conveyance?
+    context: No conveyance column exists; claims_stats_claim_lines.location has a route value and a terminal value (112 claims each, 1 claim has both).
+    evidence: README.md#conveyance
+    options: [location_as_proxy, leave_out_until_provided]
+    recommended: location_as_proxy
+    affects: [claim.conveyance_proxy, fct_claim_financial]
+    answer: null
+    note: null
+  - id: conveyance_data
+    type: data_gap
+    question: Can the source provide conveyance (vessel and voyage, or storage location) per claim?
+    context: The request asks for loss ratio by conveyance; no table has it.
+    evidence: README.md#conveyance
+    owner: Claims and policy sources data team (Eclipse claims)
+    request: Provide a conveyance attribute per claim (vessel name or IMO and voyage, or storage location) keyed by broker_claim_number or claim_id.
+    affects: [claim.conveyance, loss ratio by conveyance]
+    answer: null
+    location: null
+  - id: premium_client_attribution
+    type: choice
+    question: How should premium be attributed to clients for policies that have no claims?
+    context: Policies get their client from their claims; the 10 policies with no claims (5,000,000 premium) have no client id.
+    evidence: README.md#premium-client-attribution
+    options: [unattributed_client_row, exclude_from_client_premium, wait_for_policy_client_id]
+    recommended: unattributed_client_row
+    affects: [dim_policy.client_party_id, fct_premium, loss_ratio_by_year_client]
+    answer: null
+    note: null
+  - id: client_incurred_claims_reproduced
+    type: finding
+    question: Accept the rule that reproduces the authoritative control client_incurred_claims?
+    context: Test query matches 220 of 220 rows exactly (incurred 24,668,994, paid 24,598,994, outstanding 70,000).
+    evidence: README.md#control-client-incurred-claims
+    finding: The published claims path (client_party_id, year of policy_effective_date, native currency, current financial rows) reproduces the control within tolerance on every row; Gate 2 checks the built table with the same rule.
+    recommended: accept
+    affects: [Gate 2 reconciliation]
+    answer: null
+sign_off:
+  approve: null
+  answered_by: null
+  answered_on: null
+  comment: null
