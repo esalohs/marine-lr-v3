@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "project": "marine_lr_v3",
+  "produced_by": {"session": "04", "run_id": "259842305386747", "written_at": "2026-12-18T22:25:49Z"},
+  "tables": [
+    {"id": "crb_we_di_uat.published.claim_policy", "system": "Claims and policy sources", "layer": "source", "role": "bridge", "grain": "one row per policy (claim-side policy bridge)", "primary_key": ["claim_policy_id"], "row_count": 219, "exact": true, "profile": "docs/data_profiles/claim_policy.md"},
+    {"id": "crb_we_di_uat.published.claims_stats_claim_lines", "system": "Claims and policy sources", "layer": "source", "role": "fact", "grain": "one row per claim line: broker claim x interest x kind x currency", "primary_key": ["broker_claim_number", "interest", "kind", "currency_code"], "row_count": 449, "exact": true, "profile": "docs/data_profiles/claims_stats_claim_lines.md"},
+    {"id": "crb_we_di_uat.published.loss_claims", "system": "Claims and policy sources", "layer": "source", "role": "dimension", "grain": "one row per claim", "primary_key": ["claim_id"], "row_count": 223, "exact": true, "profile": "docs/data_profiles/loss_claims.md"},
+    {"id": "crb_we_di_uat.published.loss_claims_financial_detail", "system": "Claims and policy sources", "layer": "source", "role": "fact", "grain": "one row per claim financial line (claim x participation x currency; claim_party_role_relationship_id unique per row)", "primary_key": ["loss_claims_financial_detail_id"], "row_count": 447, "exact": true, "profile": "docs/data_profiles/loss_claims_financial_detail.md"},
+    {"id": "crb_we_di_uat.raw.client_party", "system": "Claims and policy sources", "layer": "source", "role": "dimension", "grain": "one row per party (client or broker office)", "primary_key": ["party_id"], "row_count": 48, "exact": true, "profile": "docs/data_profiles/client_party.md"},
+    {"id": "crb_we_di_uat.raw.fx_rates", "system": "Claims and policy sources", "layer": "source", "role": "reference", "grain": "one row per currency x rate type x effective date", "primary_key": ["currency_code", "rate_type", "effective_date"], "row_count": 30312, "exact": true, "profile": "docs/data_profiles/fx_rates.md"},
+    {"id": "crb_we_di_uat.raw.pas_policy", "system": "Claims and policy sources", "layer": "source", "role": "fact", "grain": "one row per policy (policy administration record, carries gross premium)", "primary_key": ["policy_id"], "row_count": 219, "exact": true, "profile": "docs/data_profiles/pas_policy.md"}
+  ],
+  "joins": [
+    {
+      "id": "loss_claims_to_claim_policy", "scope": "within_system",
+      "left": {"table": "crb_we_di_uat.published.loss_claims", "columns": ["claim_policy_id"]},
+      "right": {"table": "crb_we_di_uat.published.claim_policy", "columns": ["claim_policy_id"]},
+      "match": "equality", "cardinality": "many_to_one",
+      "measures": {"left_rows": 223, "right_rows": 219, "left_orphan_rows": 0, "left_orphan_rate": 0.0, "max_left_rows_per_key": 4, "max_right_rows_per_key": 1, "matched_keys": 209, "right_keys": 219, "right_unreferenced_keys": 10, "right_unreferenced_rate": 0.0457, "exact": true},
+      "query": "WITH l AS (SELECT claim_policy_id AS k0, count(*) AS n FROM crb_we_di_uat.published.loss_claims GROUP BY claim_policy_id), r AS (SELECT claim_policy_id AS k0, count(*) AS n FROM crb_we_di_uat.published.claim_policy GROUP BY claim_policy_id) SELECT max(l.n) AS max_left_rows_per_key, max(r.n) AS max_right_rows_per_key, count(*) AS matched_keys FROM l JOIN r ON l.k0 = r.k0 ;; SELECT count(*) AS left_rows, count_if(r.k0 IS NULL) AS orphan_rows FROM (SELECT claim_policy_id AS k0 FROM crb_we_di_uat.published.loss_claims) l LEFT JOIN (SELECT DISTINCT claim_policy_id AS k0 FROM crb_we_di_uat.published.claim_policy) r ON l.k0 = r.k0 ;; SELECT count(*) AS right_keys, count_if(l.k0 IS NULL) AS unreferenced_keys FROM (SELECT DISTINCT claim_policy_id AS k0 FROM crb_we_di_uat.published.claim_policy) r LEFT JOIN (SELECT DISTINCT claim_policy_id AS k0 FROM crb_we_di_uat.published.loss_claims) l ON l.k0 = r.k0",
+      "status": "proven",
+      "notes": "10 nil-claim policies are unreferenced."
+    },
+    {
+      "id": "loss_claims_to_client_party", "scope": "within_system",
+      "left": {"table": "crb_we_di_uat.published.loss_claims", "columns": ["client_party_id"]},
+      "right": {"table": "crb_we_di_uat.raw.client_party", "columns": ["party_id"]},
+      "match": "equality", "cardinality": "many_to_one",
+      "measures": {"left_rows": 223, "right_rows": 48, "left_orphan_rows": 0, "left_orphan_rate": 0.0, "max_left_rows_per_key": 16, "max_right_rows_per_key": 1, "matched_keys": 43, "right_keys": 48, "right_unreferenced_keys": 5, "right_unreferenced_rate": 0.1042, "exact": true},
+      "query": "WITH l AS (SELECT client_party_id AS k0, count(*) AS n FROM crb_we_di_uat.published.loss_claims GROUP BY client_party_id), r AS (SELECT party_id AS k0, count(*) AS n FROM crb_we_di_uat.raw.client_party GROUP BY party_id) SELECT max(l.n) AS max_left_rows_per_key, max(r.n) AS max_right_rows_per_key, count(*) AS matched_keys FROM l JOIN r ON l.k0 = r.k0 ;; SELECT count(*) AS left_rows, count_if(r.k0 IS NULL) AS orphan_rows FROM (SELECT client_party_id AS k0 FROM crb_we_di_uat.published.loss_claims) l LEFT JOIN (SELECT DISTINCT party_id AS k0 FROM crb_we_di_uat.raw.client_party) r ON l.k0 = r.k0 ;; SELECT count(*) AS right_keys, count_if(l.k0 IS NULL) AS unreferenced_keys FROM (SELECT DISTINCT party_id AS k0 FROM crb_we_di_uat.raw.client_party) r LEFT JOIN (SELECT DISTINCT client_party_id AS k0 FROM crb_we_di_uat.published.loss_claims) l ON l.k0 = r.k0",
+      "status": "proven",
+      "notes": "5 unreferenced parties: 3 broker offices, 2 clients without claims."
+    },
+    {
+      "id": "financial_detail_to_loss_claims", "scope": "within_system",
+      "left": {"table": "crb_we_di_uat.published.loss_claims_financial_detail", "columns": ["claim_id"]},
+      "right": {"table": "crb_we_di_uat.published.loss_claims", "columns": ["claim_id"]},
+      "match": "equality", "cardinality": "many_to_one",
+      "measures": {"left_rows": 447, "right_rows": 223, "left_orphan_rows": 0, "left_orphan_rate": 0.0, "max_left_rows_per_key": 4, "max_right_rows_per_key": 1, "matched_keys": 223, "right_keys": 223, "right_unreferenced_keys": 0, "right_unreferenced_rate": 0.0, "exact": true},
+      "query": "WITH l AS (SELECT claim_id AS k0, count(*) AS n FROM crb_we_di_uat.published.loss_claims_financial_detail GROUP BY claim_id), r AS (SELECT claim_id AS k0, count(*) AS n FROM crb_we_di_uat.published.loss_claims GROUP BY claim_id) SELECT max(l.n) AS max_left_rows_per_key, max(r.n) AS max_right_rows_per_key, count(*) AS matched_keys FROM l JOIN r ON l.k0 = r.k0 ;; SELECT count(*) AS left_rows, count_if(r.k0 IS NULL) AS orphan_rows FROM (SELECT claim_id AS k0 FROM crb_we_di_uat.published.loss_claims_financial_detail) l LEFT JOIN (SELECT DISTINCT claim_id AS k0 FROM crb_we_di_uat.published.loss_claims) r ON l.k0 = r.k0 ;; SELECT count(*) AS right_keys, count_if(l.k0 IS NULL) AS unreferenced_keys FROM (SELECT DISTINCT claim_id AS k0 FROM crb_we_di_uat.published.loss_claims) r LEFT JOIN (SELECT DISTINCT claim_id AS k0 FROM crb_we_di_uat.published.loss_claims_financial_detail) l ON l.k0 = r.k0",
+      "status": "proven"
+    },
+    {
+      "id": "claim_policy_to_pas_policy", "scope": "within_system",
+      "left": {"table": "crb_we_di_uat.published.claim_policy", "columns": ["pas_policy_id"]},
+      "right": {"table": "crb_we_di_uat.raw.pas_policy", "columns": ["policy_id"]},
+      "match": "equality", "cardinality": "one_to_one",
+      "measures": {"left_rows": 219, "right_rows": 219, "left_orphan_rows": 0, "left_orphan_rate": 0.0, "max_left_rows_per_key": 1, "max_right_rows_per_key": 1, "matched_keys": 219, "right_keys": 219, "right_unreferenced_keys": 0, "right_unreferenced_rate": 0.0, "exact": true},
+      "query": "WITH l AS (SELECT pas_policy_id AS k0, count(*) AS n FROM crb_we_di_uat.published.claim_policy GROUP BY pas_policy_id), r AS (SELECT policy_id AS k0, count(*) AS n FROM crb_we_di_uat.raw.pas_policy GROUP BY policy_id) SELECT max(l.n) AS max_left_rows_per_key, max(r.n) AS max_right_rows_per_key, count(*) AS matched_keys FROM l JOIN r ON l.k0 = r.k0 ;; SELECT count(*) AS left_rows, count_if(r.k0 IS NULL) AS orphan_rows FROM (SELECT pas_policy_id AS k0 FROM crb_we_di_uat.published.claim_policy) l LEFT JOIN (SELECT DISTINCT policy_id AS k0 FROM crb_we_di_uat.raw.pas_policy) r ON l.k0 = r.k0 ;; SELECT count(*) AS right_keys, count_if(l.k0 IS NULL) AS unreferenced_keys FROM (SELECT DISTINCT policy_id AS k0 FROM crb_we_di_uat.raw.pas_policy) r LEFT JOIN (SELECT DISTINCT pas_policy_id AS k0 FROM crb_we_di_uat.published.claim_policy) l ON l.k0 = r.k0",
+      "status": "proven"
+    },
+    {
+      "id": "claim_policy_to_pas_policy_by_number", "scope": "within_system",
+      "left": {"table": "crb_we_di_uat.published.claim_policy", "columns": ["policy_number"]},
+      "right": {"table": "crb_we_di_uat.raw.pas_policy", "columns": ["policy_number"]},
+      "match": "equality", "cardinality": "one_to_one",
+      "measures": {"left_rows": 219, "right_rows": 219, "left_orphan_rows": 0, "left_orphan_rate": 0.0, "max_left_rows_per_key": 1, "max_right_rows_per_key": 1, "matched_keys": 219, "right_keys": 219, "right_unreferenced_keys": 0, "right_unreferenced_rate": 0.0, "exact": true},
+      "query": "WITH l AS (SELECT policy_number AS k0, count(*) AS n FROM crb_we_di_uat.published.claim_policy GROUP BY policy_number), r AS (SELECT policy_number AS k0, count(*) AS n FROM crb_we_di_uat.raw.pas_policy GROUP BY policy_number) SELECT max(l.n) AS max_left_rows_per_key, max(r.n) AS max_right_rows_per_key, count(*) AS matched_keys FROM l JOIN r ON l.k0 = r.k0 ;; SELECT count(*) AS left_rows, count_if(r.k0 IS NULL) AS orphan_rows FROM (SELECT policy_number AS k0 FROM crb_we_di_uat.published.claim_policy) l LEFT JOIN (SELECT DISTINCT policy_number AS k0 FROM crb_we_di_uat.raw.pas_policy) r ON l.k0 = r.k0 ;; SELECT count(*) AS right_keys, count_if(l.k0 IS NULL) AS unreferenced_keys FROM (SELECT DISTINCT policy_number AS k0 FROM crb_we_di_uat.raw.pas_policy) r LEFT JOIN (SELECT DISTINCT policy_number AS k0 FROM crb_we_di_uat.published.claim_policy) l ON l.k0 = r.k0",
+      "status": "proven",
+      "notes": "Same pairs as claim_policy_to_pas_policy (alternate key); use one of the two."
+    },
+    {
+      "id": "claim_lines_to_loss_claims", "scope": "within_system",
+      "left": {"table": "crb_we_di_uat.published.claims_stats_claim_lines", "columns": ["broker_claim_number"]},
+      "right": {"table": "crb_we_di_uat.published.loss_claims", "columns": ["broker_claim_number"]},
+      "match": "equality", "cardinality": "many_to_one",
+      "measures": {"left_rows": 449, "right_rows": 223, "left_orphan_rows": 0, "left_orphan_rate": 0.0, "max_left_rows_per_key": 4, "max_right_rows_per_key": 1, "matched_keys": 223, "right_keys": 223, "right_unreferenced_keys": 0, "right_unreferenced_rate": 0.0, "exact": true},
+      "query": "WITH l AS (SELECT broker_claim_number AS k0, count(*) AS n FROM crb_we_di_uat.published.claims_stats_claim_lines GROUP BY broker_claim_number), r AS (SELECT broker_claim_number AS k0, count(*) AS n FROM crb_we_di_uat.published.loss_claims GROUP BY broker_claim_number) SELECT max(l.n) AS max_left_rows_per_key, max(r.n) AS max_right_rows_per_key, count(*) AS matched_keys FROM l JOIN r ON l.k0 = r.k0 ;; SELECT count(*) AS left_rows, count_if(r.k0 IS NULL) AS orphan_rows FROM (SELECT broker_claim_number AS k0 FROM crb_we_di_uat.published.claims_stats_claim_lines) l LEFT JOIN (SELECT DISTINCT broker_claim_number AS k0 FROM crb_we_di_uat.published.loss_claims) r ON l.k0 = r.k0 ;; SELECT count(*) AS right_keys, count_if(l.k0 IS NULL) AS unreferenced_keys FROM (SELECT DISTINCT broker_claim_number AS k0 FROM crb_we_di_uat.published.loss_claims) r LEFT JOIN (SELECT DISTINCT broker_claim_number AS k0 FROM crb_we_di_uat.published.claims_stats_claim_lines) l ON l.k0 = r.k0",
+      "status": "proven"
+    },
+    {
+      "id": "claim_lines_to_pas_policy", "scope": "within_system",
+      "left": {"table": "crb_we_di_uat.published.claims_stats_claim_lines", "columns": ["policy_number"]},
+      "right": {"table": "crb_we_di_uat.raw.pas_policy", "columns": ["policy_number"]},
+      "match": "equality", "cardinality": "many_to_one",
+      "measures": {"left_rows": 449, "right_rows": 219, "left_orphan_rows": 0, "left_orphan_rate": 0.0, "max_left_rows_per_key": 8, "max_right_rows_per_key": 1, "matched_keys": 209, "right_keys": 219, "right_unreferenced_keys": 10, "right_unreferenced_rate": 0.0457, "exact": true},
+      "query": "WITH l AS (SELECT policy_number AS k0, count(*) AS n FROM crb_we_di_uat.published.claims_stats_claim_lines GROUP BY policy_number), r AS (SELECT policy_number AS k0, count(*) AS n FROM crb_we_di_uat.raw.pas_policy GROUP BY policy_number) SELECT max(l.n) AS max_left_rows_per_key, max(r.n) AS max_right_rows_per_key, count(*) AS matched_keys FROM l JOIN r ON l.k0 = r.k0 ;; SELECT count(*) AS left_rows, count_if(r.k0 IS NULL) AS orphan_rows FROM (SELECT policy_number AS k0 FROM crb_we_di_uat.published.claims_stats_claim_lines) l LEFT JOIN (SELECT DISTINCT policy_number AS k0 FROM crb_we_di_uat.raw.pas_policy) r ON l.k0 = r.k0 ;; SELECT count(*) AS right_keys, count_if(l.k0 IS NULL) AS unreferenced_keys FROM (SELECT DISTINCT policy_number AS k0 FROM crb_we_di_uat.raw.pas_policy) r LEFT JOIN (SELECT DISTINCT policy_number AS k0 FROM crb_we_di_uat.published.claims_stats_claim_lines) l ON l.k0 = r.k0",
+      "status": "proven",
+      "notes": "10 nil-claim policies are unreferenced."
+    },
+    {
+      "id": "financial_detail_to_fx_rates_asof", "scope": "within_system",
+      "left": {"table": "crb_we_di_uat.published.loss_claims_financial_detail", "columns": ["currency_code"], "as_of_column": "valued_as_of"},
+      "right": {"table": "crb_we_di_uat.raw.fx_rates", "columns": ["currency_code"], "as_of_column": "effective_date", "filter": "rate_type = 'ECLIPSE'"},
+      "match": "as_of", "cardinality": "many_to_one",
+      "measures": {"left_rows": 447, "right_rows": 30312, "left_orphan_rows": 0, "left_orphan_rate": 0.0, "max_left_rows_per_key": 167, "max_right_rows_per_key": 1, "matched_keys": 3, "right_keys": 3, "right_unreferenced_keys": 0, "right_unreferenced_rate": 0.0, "exact": true},
+      "query": "WITH r AS (SELECT currency_code, effective_date, count(*) AS n FROM crb_we_di_uat.raw.fx_rates WHERE rate_type = 'ECLIPSE' GROUP BY currency_code, effective_date), lk AS (SELECT l.currency_code, l.valued_as_of, count(*) AS n FROM crb_we_di_uat.published.loss_claims_financial_detail l GROUP BY l.currency_code, l.valued_as_of), pick AS (SELECT lk.currency_code, lk.valued_as_of, lk.n AS left_n, max(r.effective_date) AS rate_date FROM lk LEFT JOIN r ON r.currency_code = lk.currency_code AND r.effective_date <= lk.valued_as_of GROUP BY lk.currency_code, lk.valued_as_of, lk.n) SELECT sum(p.left_n) AS left_rows, sum(CASE WHEN p.rate_date IS NULL THEN p.left_n ELSE 0 END) AS orphan_rows, max(p.left_n) AS max_left_rows_per_key, max(r.n) AS max_right_rows_per_key, count(r.n) AS matched_keys, min(p.rate_date) AS min_rate_date, max(p.rate_date) AS max_rate_date FROM pick p LEFT JOIN r ON r.currency_code = p.currency_code AND r.effective_date = p.rate_date ;; SELECT count(*) AS right_keys, count_if(l.currency_code IS NULL) AS unreferenced_keys FROM (SELECT DISTINCT currency_code FROM crb_we_di_uat.raw.fx_rates WHERE rate_type = 'ECLIPSE') r LEFT JOIN (SELECT DISTINCT currency_code FROM crb_we_di_uat.published.loss_claims_financial_detail) l ON r.currency_code = l.currency_code",
+      "status": "proven",
+      "notes": "rate_type ECLIPSE chosen (matches claims_stats_policy_summary); confirm at Gate 1. Every row resolves to effective_date 2026-11-30 (rates end before valued_as_of 2026-12-10). Left key = (currency_code, valued_as_of); right_keys counts ECLIPSE currencies. right_rows is the whole table (before the filter)."
+    }
+  ]
+}

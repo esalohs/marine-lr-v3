@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "project": "marine_lr_v3",
+  "produced_by": {
+    "session": "22",
+    "run_id": "259842305386747",
+    "written_at": "2026-12-18T23:30:00Z"
+  },
+  "tables": [
+    {
+      "id": "crb_we_di_uat.published.claim_policy",
+      "system": "Claims and policy sources",
+      "layer": "source",
+      "role": "bridge",
+      "grain": "One row per policy (claim_policy_id)",
+      "primary_key": ["claim_policy_id"],
+      "row_count": 219
+    },
+    {
+      "id": "crb_we_di_uat.published.claims_stats_claim_lines",
+      "system": "Claims and policy sources",
+      "layer": "source",
+      "role": "fact",
+      "grain": "One row per broker claim number, interest, kind and currency",
+      "primary_key": ["broker_claim_number", "interest", "kind", "currency_code"],
+      "row_count": 449
+    },
+    {
+      "id": "crb_we_di_uat.published.loss_claims",
+      "system": "Claims and policy sources",
+      "layer": "source",
+      "role": "fact",
+      "grain": "One row per claim (claim_id)",
+      "primary_key": ["claim_id"],
+      "row_count": 223
+    },
+    {
+      "id": "crb_we_di_uat.published.loss_claims_financial_detail",
+      "system": "Claims and policy sources",
+      "layer": "source",
+      "role": "fact",
+      "grain": "One row per claim financial detail (claim, participation and currency)",
+      "primary_key": ["loss_claims_financial_detail_id"],
+      "row_count": 447
+    },
+    {
+      "id": "crb_we_di_uat.raw.client_party",
+      "system": "Claims and policy sources",
+      "layer": "source",
+      "role": "dimension",
+      "grain": "One row per party (party_id)",
+      "primary_key": ["party_id"],
+      "row_count": 48
+    },
+    {
+      "id": "crb_we_di_uat.raw.fx_rates",
+      "system": "Claims and policy sources",
+      "layer": "source",
+      "role": "reference",
+      "grain": "One row per currency, rate type and effective date",
+      "primary_key": ["currency_code", "rate_type", "effective_date"],
+      "row_count": 30312
+    },
+    {
+      "id": "crb_we_di_uat.raw.pas_policy",
+      "system": "Claims and policy sources",
+      "layer": "source",
+      "role": "dimension",
+      "grain": "One row per policy (policy_id)",
+      "primary_key": ["policy_id"],
+      "row_count": 219
+    }
+  ],
+  "joins": []
+}
