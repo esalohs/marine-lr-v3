@@ -31,3 +31,18 @@ Build run 891704270186887, branch `development` (confirmed from `.git/HEAD`), mo
 ## Requests
 
 None.
+
+## Re-validation: build run 9015116680431 (already completed)
+
+The d0 gate of run 891704270186887 failed only because the integrator could not push commit 06902f2 (HTTP 403, GitHub app access); the session itself passed. This run re-validated without changing `docs/inputs_report.md`:
+
+* Git folder on `development` at 06902f2 (repos API, read-only).
+* SDK wheel 0.1.8 reinstalled (plain `pip install`; `%pip` again failed under serverless constraints); `__version__` 0.1.8.
+* `validate_config`: 0 errors for `sdk_config.json` and for the temporary DE config.
+* `expand_tables`: the same 12 tables; `check_access`: no problems; `SELECT ... LIMIT 0` ok on all 12, column counts identical to the report.
+* Control CSV `client_incurred_claims_2026-12-10.csv` (10,372 bytes) readable, header unchanged.
+* Catalog `crb_we_marine_uat` owned by the run-as user; `dev_ethan_lee_transform_v3`, `dev_ethan_lee_published_v3`, `published_v3` still absent and creatable.
+* The six SDK skills are in the session skill list.
+* The `target_schema` vs `semantic_schema` warning still stands (owner to confirm).
+
+Result: report still accurate; no files changed.
