@@ -2,7 +2,7 @@
 # Grain: one row of source = underwriting year x client x population (loss_ratio_by_year_client, pre-aggregated by de_pipeline).
 # Ratios are recomputed from summed numerators and denominators; the per-row ratio columns are never aggregated.
 version: 1.1
-comment: "Marine cargo loss ratio by underwriting year (policy inception year), client and claim population. Headline loss ratio is gross incurred over gross written premium (premium as recorded, a proxy for earned premium); net loss ratio is also shown and equals gross while no recoveries are recorded. Amounts in USD (ECLIPSE FX). The general average population carries no premium (premium sits on the non general average rows), so its ratios are null; 2026 has premium and no claims, so its loss ratio is 0."
+comment: "Marine cargo loss ratio by underwriting year (policy inception year), client and claim population. Headline loss ratio is gross incurred over gross written premium (premium as recorded, a proxy for earned premium); net loss ratio is also shown and equals gross while no recoveries are recorded. Amounts in USD (ECLIPSE FX). The general average population carries no premium (premium sits on the non general average rows), so its ratios are null; 2026 has premium and no claims, so its loss ratio is 0. Ratio measures (Gross Loss Ratio, Net Loss Ratio, Claim Frequency) are fractions: select MEASURE() of the ratio measure directly, never recompute it from incurred and premium and never multiply it by 100. This view keeps every underwriting year with premium, including 2026 with 0 claims, so use it for claim counts, frequency and severity by year, client or population."
 
 source: ${source_catalog}.${source_schema}.loss_ratio_by_year_client
 
@@ -25,7 +25,7 @@ dimensions:
       - UW Year
   - name: Claim Population
     expr: CASE WHEN source.population = 'general_average' THEN 'General Average' ELSE 'Non General Average' END
-    comment: "General average claims tracked as their own population; premium is on Non General Average"
+    comment: "General average claims tracked as their own population; premium is on Non General Average. Group by this dimension to split incurred, claims or loss ratio between the populations; filter with = 'General Average' or = 'Non General Average' (exact values)"
     synonyms:
       - GA population
   - name: Client Name
@@ -83,7 +83,7 @@ measures:
     comment: "Number of policies (0 on the general average population)"
   - name: Gross Loss Ratio
     expr: MEASURE(`Gross Incurred Loss (USD)`) / NULLIF(MEASURE(`Gross Written Premium (USD)`), 0)
-    comment: "Headline loss ratio: gross incurred / gross written premium, fraction 0-1 (not a percentage value); null where premium is 0"
+    comment: "Headline loss ratio: gross incurred / gross written premium as a fraction (0.42 = 42%). Select MEASURE(`Gross Loss Ratio`) directly; do not recompute from incurred / premium and do not multiply by 100. Null where premium is 0 (the General Average population)"
     synonyms:
       - Loss Ratio
       - LR
@@ -93,7 +93,7 @@ measures:
       type: percentage
   - name: Net Loss Ratio
     expr: MEASURE(`Net Incurred Loss (USD)`) / NULLIF(MEASURE(`Gross Written Premium (USD)`), 0)
-    comment: "Net incurred / gross written premium, fraction 0-1 (not a percentage value); equals gross loss ratio while no recoveries are recorded"
+    comment: "Net incurred / gross written premium as a fraction (0.42 = 42%); the loss ratio net of recoveries. Select MEASURE(`Net Loss Ratio`) directly; do not recompute and do not multiply by 100. Equals gross loss ratio while no recoveries are recorded"
     synonyms:
       - Net LR
       - Loss Ratio Net of Recoveries
@@ -101,7 +101,7 @@ measures:
       type: percentage
   - name: Claim Frequency
     expr: MEASURE(`Claim Count`) / NULLIF(MEASURE(`Policy Count`), 0)
-    comment: "Claims per policy (proxy: no shipment count or declared value exposure); a rate, not a fraction of 1"
+    comment: "Claims per policy (proxy: no shipment count or declared value exposure); a rate, not a percentage. Select MEASURE(`Claim Frequency`) directly; do not recompute from claim and policy counts and do not multiply by 100"
     synonyms:
       - Frequency
   - name: Average Claim Severity (USD)

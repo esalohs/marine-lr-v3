@@ -2618,7 +2618,8 @@
       {
         "content": [
           "For loss ratio analysis at underwriting year and client level, use the loss ratio view which pre-aggregates claims and premium. For claim-level detail (individual claims, accident dates, conveyance, claim status), use the claims view. For policy-level premium detail (inception, expiration, policy number), use the premium view.",
-          "Never sum or average the per-row ratio columns (gross_loss_ratio, net_loss_ratio) from the loss ratio view; always recompute ratios from the summed numerators and denominators using MEASURE()."
+          "Never sum or average the per-row ratio columns (gross_loss_ratio, net_loss_ratio) from the loss ratio view; always recompute ratios from the summed numerators and denominators using MEASURE().",
+          "For top-N or largest/biggest/most questions, order by the measure descending and use LIMIT N; do not use RANK() or other window functions, which return extra rows on ties."
         ],
         "id": "c086c407da44535193c7a6669c831f49"
       }

@@ -1,7 +1,7 @@
 # subdomain: premium_exposure
 # Policy grain: one row of source = one PAS policy with its gross written premium (fct_premium).
 version: 1.1
-comment: "Marine cargo policies and gross written premium by underwriting year (policy inception year) and client. Premium is written premium as recorded (no earned, deposit or adjusted premium is available), so it stands in for earned premium in loss ratios. USD uses ECLIPSE FX rates; all premium is currently in USD. Policies without a client are kept under 'Unattributed client'."
+comment: "Marine cargo policies and gross written premium by underwriting year (policy inception year) and client. Premium is written premium as recorded (no earned, deposit or adjusted premium is available), so it stands in for earned premium in loss ratios. USD uses ECLIPSE FX rates; all premium is currently in USD. Policies without a client are kept under 'Unattributed client'. To relate premium or policy count to claims measures (claims view), aggregate each view separately to the shared key (Underwriting Year, Client Party ID, Global Party ID, Risk Covered or Policy Number), start from this premium side and LEFT JOIN the claims side with COALESCE(claims measure, 0). Return ratios as fractions, not multiplied by 100."
 
 source: ${source_catalog}.${source_schema}.fct_premium
 
@@ -38,6 +38,11 @@ dimensions:
     format:
       type: date
       date_format: year_month_day
+  - name: Inception Year
+    expr: YEAR(policy.inception)
+    comment: "Calendar year of the policy inception date (integer); same as Underwriting Year"
+    synonyms:
+      - Year of Inception
   - name: Expiration Date
     expr: policy.expiration
     comment: "Policy expiry date (inclusive)"

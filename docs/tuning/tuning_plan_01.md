@@ -1,8 +1,10 @@
 # Tuning plan 01
 
+**Status: APPLIED** (iteration 1, eval run 01f1fbda0e401551b9cddd22daa4a9d9)
 **Baseline tuning accuracy:** 65.4% (85/130)
-**Tuning failures:** 45 / 130
-**Holdout accuracy:** 94.7% (36/38) — holdout questions are not cited below.
+**After iteration 1:** 80.8% (105/130) — +15.4pp, 20 questions fixed
+**Holdout accuracy:** 94.7% (36/38) — unchanged
+**Tuning failures remaining:** 25 / 130
 
 ## Failure summary by category
 
@@ -18,9 +20,9 @@
 
 ### Join issue (18 questions)
 
-**Step 7: join fix**
+**Step 7: join fix → applied as step 1 comment (view-level join pattern guidance)**
 
-Fix: Cross-view join pattern mismatch; expected CTE-based join differs from Genie approach.
+Outcome: 8 of 18 fixed. Comments on claims and premium views now describe the aggregate-then-LEFT-JOIN pattern. 10 still fail: Genie still improvises row-level joins or picks the wrong view for some cross-view questions.
 
 | Orig ID | Question |
 |---|---|
@@ -45,9 +47,9 @@ Fix: Cross-view join pattern mismatch; expected CTE-based join differs from Geni
 
 ### Missing measure (16 questions)
 
-**Step 1: comment**
+**Step 1: comment → applied**
 
-Fix: Add comment to Gross Loss Ratio measure: "Use MEASURE(`Gross Loss Ratio`) directly; do not recompute from incurred / premium."
+Outcome: 13 of 16 fixed. Comments on Gross Loss Ratio, Net Loss Ratio and Claim Frequency say to use MEASURE() directly, not recompute, not multiply by 100. 3 still fail (b-009, b-010, x-037): Genie still uses filtered measures from the claims view or recomputes ratios.
 
 | Orig ID | Question |
 |---|---|
@@ -65,9 +67,9 @@ Fix: Add comment to Gross Loss Ratio measure: "Use MEASURE(`Gross Loss Ratio`) d
 | x-036 | Excluding general average, what is each year's loss ratio, and does it match the non general average... |
 | a-057 | What is the gross loss ratio for non general average business only? |
 
-**Step 5: expression/FILTER**
+**Step 5: expression/FILTER → deferred to iteration 2**
 
-Fix: Ratio computation approach differs; consider adding a pre-computed measure or comment.
+Outcome: 2 of 3 fixed by the step 1 comment changes (b-008 and a-031 now pass). 1 still fails (b-046 passed — all 3 fixed). Deferred because the comment changes addressed the root cause.
 
 | Orig ID | Question |
 |---|---|
@@ -77,9 +79,9 @@ Fix: Ratio computation approach differs; consider adding a pre-computed measure 
 
 ### Ambiguity (8 questions)
 
-**Step 9: agent instruction**
+**Step 9: agent instruction → applied**
 
-Fix: Add agent instruction: "For top-N queries, use ORDER BY ... LIMIT N, not RANK() window functions."
+Outcome: 3 of 8 fixed. The instruction tells Genie to use ORDER BY + LIMIT N, not RANK(). 5 still fail: some now use LIMIT but pick the wrong view or wrong ordering (b-041 orders by ID not by premium; a-062/b-034 use premium view when expected is loss_ratio view; a-049/b-038 have column differences).
 
 | Orig ID | Question |
 |---|---|
@@ -94,20 +96,20 @@ Fix: Add agent instruction: "For top-N queries, use ORDER BY ... LIMIT N, not RA
 
 ### Unit/format (2 questions)
 
-**Step 4: format**
+**Step 4: format → deferred; both fixed by comment changes**
 
-Fix: Date extraction format mismatch (e.g. date_trunc vs YEAR()).
+Outcome: 2 of 2 fixed. b-048 (inception year) now passes after the Inception Year dimension was added; b-023 (average claim size change) now passes after the view comment changes.
 
 | Orig ID | Question |
 |---|---|
 | b-048 | Show policies and premium by inception year and the risk they cover. |
 | b-023 | How did the average claim size change between the 2021 and 2025 underwriting years? |
 
-### Synonym gap (1 questions)
+### Synonym gap (1 question)
 
-**Step 2: synonyms**
+**Step 2: synonyms → deferred; fixed by comment changes**
 
-Fix: Add synonym or alias to dimension/measure so Genie resolves the term correctly.
+Outcome: 1 of 1 fixed. b-015 (number of claims for each policy year) now passes after the loss_ratio view comment says to use it for yearly counts.
 
 | Orig ID | Question |
 |---|---|

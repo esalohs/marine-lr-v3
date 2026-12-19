@@ -15,5 +15,53 @@
       "correct": 85,
       "n": 130
     }
+  },
+  {
+    "changes": [
+      {
+        "description": "Comments on loss_ratio, claims, premium views: use MEASURE() on ratio measures directly, do not multiply by 100, use loss_ratio view for yearly counts, cross-view join pattern (aggregate separately, LEFT JOIN on shared key)",
+        "layer": "metric_view",
+        "step": 1
+      },
+      {
+        "description": "Comments on Gross Loss Ratio, Net Loss Ratio, Claim Frequency measures: fraction format, do not recompute",
+        "layer": "metric_view",
+        "step": 1
+      },
+      {
+        "description": "No synonyms added (plan had 1 synonym fix for b-015, deferred to verify after comment changes)",
+        "layer": "metric_view",
+        "step": 2
+      },
+      {
+        "description": "No format changes applied (2 format questions deferred to verify after comment changes)",
+        "layer": "metric_view",
+        "step": 4
+      },
+      {
+        "description": "New Inception Year dimension on premium view (YEAR(policy.inception))",
+        "layer": "metric_view",
+        "step": 6
+      },
+      {
+        "description": "Text instruction: use ORDER BY + LIMIT N for top-N, not RANK() (8 questions, exhaustion record in plan)",
+        "layer": "agent",
+        "step": 9
+      }
+    ],
+    "eval_run_id": "01f1fbda0e401551b9cddd22daa4a9d9",
+    "holdout": {
+      "accuracy": 0.9473684210526315,
+      "correct": 36,
+      "n": 38
+    },
+    "iteration": 1,
+    "label": "iteration_01",
+    "started_at": "2026-12-19T19:01:01+00:00",
+    "tuning": {
+      "accuracy": 0.8076923076923077,
+      "correct": 105,
+      "n": 130
+    }
   }
 ]
