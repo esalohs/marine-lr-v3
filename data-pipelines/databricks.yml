@@ -1,0 +1,50 @@
+# marine-lr-v3 data engineering bundle (Lakeflow Spark Declarative Pipeline).
+#
+# One pipeline (resource key de_pipeline) builds the transform layer and the
+# published layer from the Gate 1 source tables. Catalog and schema names are
+# bundle variables, passed to the SQL files through the pipeline configuration.
+# No workspace host or credentials live in this file; use a CLI profile.
+bundle:
+  # Project-specific name: sets the deployment root ~/.bundle/<name>/<target>.
+  name: "marine_lr_v3-data-pipelines"
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Destination catalog for the transform and published schemas
+  transform_schema:
+    description: Schema that receives the transform tables and their quarantine tables
+  published_schema:
+    description: Schema that receives the published dimension, fact and aggregate tables
+  source_catalog:
+    description: Catalog of the Gate 1 source tables
+  source_raw_schema:
+    description: Source schema holding pas_policy, client_party and fx_rates
+  source_published_schema:
+    description: Source schema holding claim_policy, loss_claims, loss_claims_financial_detail and claims_stats_claim_lines
+  fx_rate_type:
+    description: fx_rates.rate_type used for USD conversion (Gate 1 fx_rate_type decision)
+    default: ECLIPSE
+
+targets:
+  dev:
+    mode: development
+    default: true
+    # Values from docs/plans/de_sources.json (destination) and the Gate 1
+    # source_table_scope decision. Override in
+    # .databricks/bundle/dev/variable-overrides.json if needed.
+    variables:
+      catalog: crb_we_marine_uat
+      transform_schema: dev_${workspace.current_user.short_name}_transform_v3
+      published_schema: dev_${workspace.current_user.short_name}_published_v3
+      source_catalog: crb_we_di_uat
+      source_raw_schema: raw
+      source_published_schema: published
+
+  # Production sets its own catalog and schema values (no defaults on purpose).
+  prd:
+    mode: production
+    workspace:
+      root_path: /Workspace/.bundle/${bundle.name}/${bundle.target}

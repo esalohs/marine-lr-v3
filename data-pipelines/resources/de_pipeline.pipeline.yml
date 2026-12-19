@@ -1,0 +1,21 @@
+resources:
+  pipelines:
+    de_pipeline:
+      name: marine_lr_v3_pipeline
+      catalog: ${var.catalog}
+      schema: ${var.transform_schema}
+      serverless: true
+      continuous: false
+      channel: CURRENT
+      root_path: ../transformations
+      libraries:
+        - glob:
+            include: ../transformations/**
+      configuration:
+        catalog: ${var.catalog}
+        transform_schema: ${var.transform_schema}
+        published_schema: ${var.published_schema}
+        source_catalog: ${var.source_catalog}
+        source_raw_schema: ${var.source_raw_schema}
+        source_published_schema: ${var.source_published_schema}
+        fx_rate_type: ${var.fx_rate_type}
