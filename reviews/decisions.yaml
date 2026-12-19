@@ -1,0 +1,198 @@
+# Decision ledger (decisions.schema.json). Written by the build from signed-off review rounds; append only.
+# Gate 1 (design) round 1 recorded by session G1, build run 998160774028158; signed off by ethan.lee@databricks.com on 2026-12-19: All recommendations accepted. The four data gaps (recoveries, adjusted premium, premium original currency, conveyance) proceed without the data for now; the requests to their owners stay open.
+version: 1
+decisions:
+- id: source_table_scope
+  question: Which source tables should the pipeline read?
+  answer:
+  - crb_we_di_uat.raw.pas_policy
+  - crb_we_di_uat.published.claim_policy
+  - crb_we_di_uat.published.loss_claims
+  - crb_we_di_uat.published.loss_claims_financial_detail
+  - crb_we_di_uat.published.claims_stats_claim_lines
+  - crb_we_di_uat.raw.client_party
+  - crb_we_di_uat.raw.fx_rates
+  answered_by: ethan.lee@databricks.com
+  answered_on: '2026-12-19'
+  affects:
+  - pipeline_design
+  - transform tables
+  - published tables
+  source:
+    kind: review
+    gate: design
+    round: 1
+    file: reviews/gate1-design/round-1/questions.yaml
+- id: system_grouping
+  question: Should PAS policy data and Eclipse claims data stay one source system, or be treated as two systems?
+  answer: one_system
+  answered_by: ethan.lee@databricks.com
+  answered_on: '2026-12-19'
+  affects:
+  - docs/joins/joins.json
+  - Gate 1 join review
+  source:
+    kind: review
+    gate: design
+    round: 1
+    file: reviews/gate1-design/round-1/questions.yaml
+- id: underwriting_year_basis
+  question: How should the underwriting year be derived?
+  answer: policy_inception_year
+  answered_by: ethan.lee@databricks.com
+  answered_on: '2026-12-19'
+  affects:
+  - fct_premium
+  - fct_claim_financial
+  - loss_ratio_by_year_client
+  - control reconciliation
+  source:
+    kind: review
+    gate: design
+    round: 1
+    file: reviews/gate1-design/round-1/questions.yaml
+- id: loss_basis
+  question: Which loss figure should the headline loss ratio use?
+  answer: gross_headline_net_also
+  answered_by: ethan.lee@databricks.com
+  answered_on: '2026-12-19'
+  affects:
+  - fct_claim_financial
+  - loss_ratio_by_year_client
+  - metric views
+  source:
+    kind: review
+    gate: design
+    round: 1
+    file: reviews/gate1-design/round-1/questions.yaml
+- id: recoveries_source
+  question: Is there a source of recoveries (salvage, subrogation, reinsurance or other) for net loss?
+  answer: proceed_without
+  answered_by: ethan.lee@databricks.com
+  answered_on: '2026-12-19'
+  affects:
+  - net_incurred
+  - net_loss_ratio
+  source:
+    kind: review
+    gate: design
+    round: 1
+    file: reviews/gate1-design/round-1/questions.yaml
+- id: premium_basis
+  question: Which premium should the loss ratio denominator use?
+  answer: gross_premium_as_recorded
+  answered_by: ethan.lee@databricks.com
+  answered_on: '2026-12-19'
+  affects:
+  - fct_premium
+  - loss_ratio_by_year_client
+  source:
+    kind: review
+    gate: design
+    round: 1
+    file: reviews/gate1-design/round-1/questions.yaml
+- id: adjusted_premium_source
+  question: Is a final adjusted premium (after open cover declarations) available?
+  answer: proceed_without
+  answered_by: ethan.lee@databricks.com
+  answered_on: '2026-12-19'
+  affects:
+  - fct_premium
+  - loss_ratio_by_year_client
+  source:
+    kind: review
+    gate: design
+    round: 1
+    file: reviews/gate1-design/round-1/questions.yaml
+- id: premium_original_currency
+  question: Is premium available in its original currency?
+  answer: proceed_without
+  answered_by: ethan.lee@databricks.com
+  answered_on: '2026-12-19'
+  affects:
+  - fct_premium
+  - original-currency loss ratio
+  source:
+    kind: review
+    gate: design
+    round: 1
+    file: reviews/gate1-design/round-1/questions.yaml
+- id: fx_rate_type
+  question: Which FX rate type should convert native amounts to USD (latest rate on or before the valuation date)?
+  answer: ECLIPSE
+  answered_by: ethan.lee@databricks.com
+  answered_on: '2026-12-19'
+  affects:
+  - fct_claim_financial
+  - fct_premium
+  - loss_ratio_by_year_client
+  source:
+    kind: review
+    gate: design
+    round: 1
+    file: reviews/gate1-design/round-1/questions.yaml
+- id: general_average_rule
+  question: How should a claim be identified as general average?
+  answer: claim_with_ga_interest_line
+  answered_by: ethan.lee@databricks.com
+  answered_on: '2026-12-19'
+  affects:
+  - claim.is_general_average
+  - loss_ratio_by_year_client population
+  source:
+    kind: review
+    gate: design
+    round: 1
+    file: reviews/gate1-design/round-1/questions.yaml
+- id: conveyance_source
+  question: What should the design use for conveyance?
+  answer: location_as_proxy
+  answered_by: ethan.lee@databricks.com
+  answered_on: '2026-12-19'
+  affects:
+  - claim.conveyance_proxy
+  - fct_claim_financial
+  source:
+    kind: review
+    gate: design
+    round: 1
+    file: reviews/gate1-design/round-1/questions.yaml
+- id: conveyance_data
+  question: Can the source provide conveyance (vessel and voyage, or storage location) per claim?
+  answer: proceed_without
+  answered_by: ethan.lee@databricks.com
+  answered_on: '2026-12-19'
+  affects:
+  - claim.conveyance
+  - loss ratio by conveyance
+  source:
+    kind: review
+    gate: design
+    round: 1
+    file: reviews/gate1-design/round-1/questions.yaml
+- id: premium_client_attribution
+  question: How should premium be attributed to clients for policies that have no claims?
+  answer: unattributed_client_row
+  answered_by: ethan.lee@databricks.com
+  answered_on: '2026-12-19'
+  affects:
+  - dim_policy.client_party_id
+  - fct_premium
+  - loss_ratio_by_year_client
+  source:
+    kind: review
+    gate: design
+    round: 1
+    file: reviews/gate1-design/round-1/questions.yaml
+- id: client_incurred_claims_reproduced
+  question: Accept the rule that reproduces the authoritative control client_incurred_claims?
+  answer: accept
+  answered_by: ethan.lee@databricks.com
+  answered_on: '2026-12-19'
+  affects:
+  - Gate 2 reconciliation
+  source:
+    kind: review
+    gate: design
+    round: 1
+    file: reviews/gate1-design/round-1/questions.yaml
