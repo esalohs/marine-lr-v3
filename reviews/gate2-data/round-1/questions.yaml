@@ -1,0 +1,33 @@
+# Gate 2 (data), round 1 answer sheet for marine_lr_v3. Evidence: README.md in this folder.
+# Fill in every `answer` (now null) and `sign_off`, commit, push, then run `wtw-agentic-de continue`.
+# No mismatch findings: the authoritative control client_incurred_claims reconciles on 220 of 220 keys; see README.md#control-client_incurred_claims.
+version: 1
+gate: data
+round: 1
+build_run_id: "998160774028158"
+created: "2026-12-19"
+readme: README.md
+questions:
+  - id: client_incurred_claims_reconciled
+    type: finding
+    question: Accept the reconciliation of the published tables against the authoritative control client_incurred_claims?
+    context: 220 of 220 keys match within tolerance, 0 mismatched, 0 missing on either side; totals equal (incurred 24,668,994, paid 24,598,994, outstanding 70,000).
+    evidence: README.md#control-client_incurred_claims
+    finding: fct_claim_financial grouped by client, underwriting year and native currency reproduces the control exactly (largest key difference 0.00); no mismatch groups.
+    recommended: accept
+    affects: [fct_claim_financial, Gate 2 reconciliation]
+    answer: null
+  - id: uw_2026_zero_loss_ratio
+    type: finding
+    question: Accept a gross loss ratio of 0 (not null) for underwriting year 2026, which has premium but no claims?
+    context: 1 row in loss_ratio_by_year_client (2 policies, 1,000,000 USD premium, no claims) has gross_loss_ratio 0; the design table showed none.
+    evidence: README.md#underwriting-year-2026-loss-ratio
+    finding: The ratio is arithmetically correct; it only affects how a year with no claims is shown. Metric views recompute ratios from numerator and denominator.
+    recommended: accept
+    affects: [loss_ratio_by_year_client, metric views]
+    answer: null
+sign_off:
+  approve: null
+  answered_by: null
+  answered_on: null
+  comment: null
