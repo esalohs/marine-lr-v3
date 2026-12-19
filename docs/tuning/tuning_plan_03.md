@@ -86,6 +86,13 @@ x-015, x-043 — still needs_review. Report for owner inspection.
 
 No new step 9 or 10 changes in this plan (only reverts). New agent changes deferred until after reverts are evaluated.
 
+Step 9 (agent instruction) reverts in this plan:
+
+| Revert | Orig IDs | Steps 1–8 exhaustion reason |
+|---|---|---|
+| R4 (remove plan 02 fix 1e 'return only columns' sentence) | a-059, a-066, a-065, x-051 | Reverts a step 9 change measured harmful in iteration 2; restores the iteration 1 instruction text, so steps 1-8 do not apply |
+| R5 (restore 'never sum or average the per-row ratio columns' sentence removed by plan 02 fix 9b) | x-004, x-005, x-007, x-011, x-035 | Reverts a step 9 change measured harmful in iteration 2; restores the iteration 1 instruction text, so steps 1-8 do not apply |
+
 ## Priority
 
 The reverts (Part A) are critical — they should recover the 22 regressions and restore accuracy to ~80.8% or higher, plus the 9 fixes from plan 02 that are retained. Net target: at least 80.8% tuning.

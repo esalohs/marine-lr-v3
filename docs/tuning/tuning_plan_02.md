@@ -128,6 +128,7 @@ Step 9 (agent instruction) changes in this plan:
 | b-042 | Column differences; steps 1-8 inapplicable |
 | x-038 | Extra columns; steps 1-8 inapplicable |
 | b-041 | Ordering by dimension value is a query-generation pattern; steps 1-8 inapplicable |
+| a-062 | Fix 9b revises an existing agent instruction: it removes the sentence that contradicts the measure comments ('do not recompute'); the conflict is in the instruction text itself, so steps 1-8 (comments, synonyms, formats, measures, joins, glossary) cannot resolve it. Outcome: harmful, restored in plan 03 (R5). Row added after the wave 9 gate (mv_first) found it missing. |
 
 Step 10 (example SQL) changes in this plan:
 
