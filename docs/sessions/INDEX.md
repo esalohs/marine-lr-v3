@@ -2,6 +2,9 @@
 
 One line per session summary, newest first. Maintained by the wave integrator.
 
+* 2026-12-19 | wave 6 | session 10c | Benchmark Questions: Cross-View | edit | pass | [2026-12-19_w6-10c-cross-view-benchmark.md](2026-12-19_w6-10c-cross-view-benchmark.md)
+* 2026-12-19 | wave 6 | session 10b | Benchmark Questions: View Group B | edit | pass | [2026-12-19_w6-10b-benchmark-group-b.md](2026-12-19_w6-10b-benchmark-group-b.md)
+* 2026-12-19 | wave 6 | session 10a | Benchmark Questions: View Group A | edit | pass | [2026-12-19_w6-10a-benchmark-group-a.md](2026-12-19_w6-10a-benchmark-group-a.md)
 * 2026-12-19 | wave 5 | session 09 | Genie Agent Deployment & Probe | edit | pass | [2026-12-19_w5-09-agent-deployment.md](2026-12-19_w5-09-agent-deployment.md)
 * 2026-12-19 | wave 4 | session 08 | Genie Agent Curation | edit | pass | [2026-12-19_w4-08-agent-curation.md](2026-12-19_w4-08-agent-curation.md)
 * 2026-12-19 | wave 4 | session 07 | UC Pages Registration | edit | pass | [2026-12-19_w4-07-uc-pages.md](2026-12-19_w4-07-uc-pages.md)

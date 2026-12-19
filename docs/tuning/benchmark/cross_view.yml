@@ -1,0 +1,799 @@
+# Cross-view benchmark questions (session 10c, build run 355459997171461).
+# Every expected_sql spans two or more metric views; ids prefixed x-. Tokens ${target_catalog}.${target_schema}
+# rendered from docs/registration/resolved_target.json; every statement ran read-only with state SUCCEEDED on 2026-12-19.
+- id: x-001
+  question: For each underwriting year, how much gross incurred loss did we have against the gross written premium, and what loss ratio does that give?
+  expected_sql: |
+    WITH c AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Gross Incurred Loss (USD)`) AS gross_incurred_usd FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL),
+    p AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Gross Written Premium (USD)`) AS gross_written_premium_usd FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium GROUP BY ALL)
+    SELECT p.uw_year, COALESCE(c.gross_incurred_usd, 0) AS gross_incurred_usd, p.gross_written_premium_usd,
+      COALESCE(c.gross_incurred_usd, 0) / NULLIF(p.gross_written_premium_usd, 0) AS gross_loss_ratio
+    FROM p LEFT JOIN c ON p.uw_year = c.uw_year ORDER BY p.uw_year
+  tags:
+    - type:cross_view
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Gross Incurred Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Underwriting Year
+    - dimension:mv_marine_cargo_loss_ratio_premium.Underwriting Year
+    - kpi:gross_loss_ratio
+- id: x-002
+  question: Does the loss ratio built from claims and premium agree with the reported gross loss ratio for every underwriting year?
+  expected_sql: |
+    WITH c AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Gross Incurred Loss (USD)`) AS gi FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL),
+    p AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium GROUP BY ALL),
+    l AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Gross Loss Ratio`) AS reported_lr FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_loss_ratio GROUP BY ALL)
+    SELECT l.uw_year, COALESCE(c.gi, 0) / NULLIF(p.gwp, 0) AS rebuilt_lr, l.reported_lr
+    FROM l LEFT JOIN p ON l.uw_year = p.uw_year LEFT JOIN c ON l.uw_year = c.uw_year ORDER BY l.uw_year
+  tags:
+    - type:cross_view
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - view:mv_marine_cargo_loss_ratio_loss_ratio
+    - measure:mv_marine_cargo_loss_ratio_claims.Gross Incurred Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - measure:mv_marine_cargo_loss_ratio_loss_ratio.Gross Loss Ratio
+    - dimension:mv_marine_cargo_loss_ratio_loss_ratio.Underwriting Year
+    - kpi:gross_loss_ratio
+- id: x-003
+  question: Which insured clients have run up incurred losses above half of the premium they paid?
+  expected_sql: |
+    WITH c AS (SELECT `Client Party ID` AS client_party_id, MEASURE(`Gross Incurred Loss (USD)`) AS gi FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL),
+    p AS (SELECT `Client Party ID` AS client_party_id, `Client Name` AS client_name, MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium WHERE `Client Party ID` IS NOT NULL GROUP BY ALL)
+    SELECT p.client_name, c.gi AS gross_incurred_usd, p.gwp AS gross_written_premium_usd, c.gi / NULLIF(p.gwp, 0) AS gross_loss_ratio
+    FROM p JOIN c ON p.client_party_id = c.client_party_id
+    WHERE c.gi / NULLIF(p.gwp, 0) > 0.5 ORDER BY gross_loss_ratio DESC
+  tags:
+    - type:filter
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Gross Incurred Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Client Party ID
+    - dimension:mv_marine_cargo_loss_ratio_premium.Client Party ID
+    - dimension:mv_marine_cargo_loss_ratio_premium.Client Name
+- id: x-004
+  question: What is the paid loss ratio (paid losses over written premium) by policy year?
+  expected_sql: |
+    WITH c AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Paid Loss (USD)`) AS paid FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL),
+    p AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium GROUP BY ALL)
+    SELECT p.uw_year, COALESCE(c.paid, 0) AS paid_loss_usd, p.gwp AS gross_written_premium_usd, COALESCE(c.paid, 0) / NULLIF(p.gwp, 0) AS paid_loss_ratio
+    FROM p LEFT JOIN c ON p.uw_year = c.uw_year ORDER BY p.uw_year
+  tags:
+    - type:ratio
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Paid Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Underwriting Year
+    - dimension:mv_marine_cargo_loss_ratio_premium.Underwriting Year
+    - kpi:paid_loss_ratio
+- id: x-005
+  question: How large are outstanding case reserves relative to written premium for each year of account?
+  expected_sql: |
+    WITH c AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Outstanding Loss (USD)`) AS os FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL),
+    p AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium GROUP BY ALL)
+    SELECT p.uw_year, COALESCE(c.os, 0) AS outstanding_usd, p.gwp AS gross_written_premium_usd, COALESCE(c.os, 0) / NULLIF(p.gwp, 0) AS outstanding_to_premium
+    FROM p LEFT JOIN c ON p.uw_year = c.uw_year ORDER BY p.uw_year
+  tags:
+    - type:ratio
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Outstanding Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Underwriting Year
+    - dimension:mv_marine_cargo_loss_ratio_premium.Underwriting Year
+- id: x-006
+  question: By underwriting year, how does the average cost of a claim compare with the average premium per policy?
+  expected_sql: |
+    WITH c AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Average Claim Severity (USD)`) AS severity FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL),
+    p AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Average Premium per Policy (USD)`) AS avg_premium FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium GROUP BY ALL)
+    SELECT p.uw_year, c.severity AS avg_claim_severity_usd, p.avg_premium AS avg_premium_per_policy_usd, c.severity / NULLIF(p.avg_premium, 0) AS severity_to_premium
+    FROM p LEFT JOIN c ON p.uw_year = c.uw_year ORDER BY p.uw_year
+  tags:
+    - type:cross_view
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Average Claim Severity (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Average Premium per Policy (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Underwriting Year
+    - dimension:mv_marine_cargo_loss_ratio_premium.Underwriting Year
+- id: x-007
+  question: How many claims per policy did we see each underwriting year, counting claims from the claims data and policies from the premium data?
+  expected_sql: |
+    WITH c AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Claim Count`) AS claims FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL),
+    p AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Policy Count`) AS policies FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium GROUP BY ALL)
+    SELECT p.uw_year, COALESCE(c.claims, 0) AS claim_count, p.policies AS policy_count, COALESCE(c.claims, 0) / NULLIF(p.policies, 0) AS claims_per_policy
+    FROM p LEFT JOIN c ON p.uw_year = c.uw_year ORDER BY p.uw_year
+  tags:
+    - type:ratio
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Claim Count
+    - measure:mv_marine_cargo_loss_ratio_premium.Policy Count
+    - dimension:mv_marine_cargo_loss_ratio_claims.Underwriting Year
+    - dimension:mv_marine_cargo_loss_ratio_premium.Underwriting Year
+    - kpi:claim_frequency
+- id: x-008
+  question: For Prairie Grain Co, what premium did they write, what have they incurred and what is their loss ratio?
+  expected_sql: |
+    WITH c AS (SELECT MEASURE(`Gross Incurred Loss (USD)`) AS gi FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims WHERE `Client Name` = 'Prairie Grain Co'),
+    p AS (SELECT MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium WHERE `Client Name` = 'Prairie Grain Co')
+    SELECT p.gwp AS gross_written_premium_usd, c.gi AS gross_incurred_usd, c.gi / NULLIF(p.gwp, 0) AS gross_loss_ratio FROM p CROSS JOIN c
+  tags:
+    - type:filter
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Gross Incurred Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Client Name
+    - dimension:mv_marine_cargo_loss_ratio_premium.Client Name
+- id: x-009
+  question: How much general average incurred loss sits against each year's premium, as a share of that premium?
+  expected_sql: |
+    WITH c AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`General Average Incurred Loss (USD)`) AS ga FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL),
+    p AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium GROUP BY ALL)
+    SELECT p.uw_year, COALESCE(c.ga, 0) AS ga_incurred_usd, p.gwp AS gross_written_premium_usd, COALESCE(c.ga, 0) / NULLIF(p.gwp, 0) AS ga_to_premium
+    FROM p LEFT JOIN c ON p.uw_year = c.uw_year ORDER BY p.uw_year
+  tags:
+    - type:cross_view
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.General Average Incurred Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Underwriting Year
+    - dimension:mv_marine_cargo_loss_ratio_premium.Underwriting Year
+    - kpi:general_average
+- id: x-010
+  question: Net of recoveries, what is the loss ratio per underwriting year when I divide net incurred by the written premium?
+  expected_sql: |
+    WITH c AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Net Incurred Loss (USD)`) AS ni FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL),
+    p AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium GROUP BY ALL)
+    SELECT p.uw_year, COALESCE(c.ni, 0) / NULLIF(p.gwp, 0) AS net_loss_ratio FROM p LEFT JOIN c ON p.uw_year = c.uw_year ORDER BY p.uw_year
+  tags:
+    - type:ratio
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Net Incurred Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Underwriting Year
+    - dimension:mv_marine_cargo_loss_ratio_premium.Underwriting Year
+    - kpi:net_loss_ratio
+- id: x-011
+  question: What are recoveries as a percentage of written premium across the whole book?
+  expected_sql: |
+    WITH c AS (SELECT MEASURE(`Recoveries (USD)`) AS rec FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims),
+    p AS (SELECT MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium)
+    SELECT c.rec AS recoveries_usd, p.gwp AS gross_written_premium_usd, c.rec / NULLIF(p.gwp, 0) AS recoveries_to_premium FROM c CROSS JOIN p
+  tags:
+    - type:edge
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Recoveries (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+- id: x-012
+  question: What share of policies written each year ended up with at least one claim?
+  expected_sql: |
+    WITH c AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Policies With Claims`) AS pwc FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL),
+    p AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Policy Count`) AS pc FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium GROUP BY ALL)
+    SELECT p.uw_year, COALESCE(c.pwc, 0) AS policies_with_claims, p.pc AS policy_count, COALESCE(c.pwc, 0) / NULLIF(p.pc, 0) AS share_with_claims
+    FROM p LEFT JOIN c ON p.uw_year = c.uw_year ORDER BY p.uw_year
+  tags:
+    - type:ratio
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Policies With Claims
+    - measure:mv_marine_cargo_loss_ratio_premium.Policy Count
+    - dimension:mv_marine_cargo_loss_ratio_claims.Underwriting Year
+    - dimension:mv_marine_cargo_loss_ratio_premium.Underwriting Year
+- id: x-013
+  question: Per underwriting year, list the open claims, their outstanding reserve and the premium written that year.
+  expected_sql: |
+    WITH c AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Open Claim Count`) AS open_claims, MEASURE(`Outstanding Loss (USD)`) AS os FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL),
+    p AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium GROUP BY ALL)
+    SELECT p.uw_year, COALESCE(c.open_claims, 0) AS open_claim_count, COALESCE(c.os, 0) AS outstanding_usd, p.gwp AS gross_written_premium_usd
+    FROM p LEFT JOIN c ON p.uw_year = c.uw_year ORDER BY p.uw_year
+  tags:
+    - type:cross_view
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Open Claim Count
+    - measure:mv_marine_cargo_loss_ratio_claims.Outstanding Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Underwriting Year
+    - dimension:mv_marine_cargo_loss_ratio_premium.Underwriting Year
+- id: x-014
+  question: Show the five biggest clients by premium together with how much they have incurred.
+  expected_sql: |
+    WITH p AS (SELECT `Client Party ID` AS client_party_id, `Client Name` AS client_name, MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium WHERE `Client Party ID` IS NOT NULL GROUP BY ALL),
+    c AS (SELECT `Client Party ID` AS client_party_id, MEASURE(`Gross Incurred Loss (USD)`) AS gi FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL)
+    SELECT p.client_name, p.gwp AS gross_written_premium_usd, COALESCE(c.gi, 0) AS gross_incurred_usd
+    FROM p LEFT JOIN c ON p.client_party_id = c.client_party_id ORDER BY p.gwp DESC, p.client_name LIMIT 5
+  tags:
+    - type:breakdown
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Gross Incurred Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Client Party ID
+    - dimension:mv_marine_cargo_loss_ratio_premium.Client Party ID
+    - dimension:mv_marine_cargo_loss_ratio_premium.Client Name
+- id: x-015
+  question: Which clients paid premium but have never had a claim?
+  expected_sql: |
+    WITH p AS (SELECT `Client Party ID` AS client_party_id, `Client Name` AS client_name, MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium WHERE `Client Party ID` IS NOT NULL GROUP BY ALL),
+    c AS (SELECT `Client Party ID` AS client_party_id, MEASURE(`Claim Count`) AS claims FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL)
+    SELECT p.client_name, p.gwp AS gross_written_premium_usd FROM p LEFT JOIN c ON p.client_party_id = c.client_party_id
+    WHERE COALESCE(c.claims, 0) = 0 ORDER BY p.gwp DESC
+  tags:
+    - type:edge
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Claim Count
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Client Party ID
+    - dimension:mv_marine_cargo_loss_ratio_premium.Client Party ID
+    - dimension:mv_marine_cargo_loss_ratio_premium.Client Name
+- id: x-016
+  question: Grouping approved client name variants together, what premium and incurred loss does each global party have?
+  expected_sql: |
+    WITH p AS (SELECT `Global Party ID` AS gp, MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium WHERE `Global Party ID` IS NOT NULL GROUP BY ALL),
+    c AS (SELECT `Global Party ID` AS gp, MEASURE(`Gross Incurred Loss (USD)`) AS gi FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL)
+    SELECT p.gp AS global_party_id, p.gwp AS gross_written_premium_usd, COALESCE(c.gi, 0) AS gross_incurred_usd, COALESCE(c.gi, 0) / NULLIF(p.gwp, 0) AS gross_loss_ratio
+    FROM p LEFT JOIN c ON p.gp = c.gp ORDER BY p.gwp DESC
+  tags:
+    - type:breakdown
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Gross Incurred Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Global Party ID
+    - dimension:mv_marine_cargo_loss_ratio_premium.Global Party ID
+- id: x-017
+  question: How much premium is not attributed to any client, and does the loss ratio data show the same unattributed amount?
+  expected_sql: |
+    WITH p AS (SELECT `Client Attribution` AS attribution, MEASURE(`Gross Written Premium (USD)`) AS gwp_premium_view FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium GROUP BY ALL),
+    l AS (SELECT `Client Attribution` AS attribution, MEASURE(`Gross Written Premium (USD)`) AS gwp_loss_ratio_view FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_loss_ratio GROUP BY ALL)
+    SELECT p.attribution, p.gwp_premium_view, l.gwp_loss_ratio_view FROM p LEFT JOIN l ON p.attribution = l.attribution ORDER BY p.attribution
+  tags:
+    - type:edge
+    - view:mv_marine_cargo_loss_ratio_premium
+    - view:mv_marine_cargo_loss_ratio_loss_ratio
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - measure:mv_marine_cargo_loss_ratio_loss_ratio.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_premium.Client Attribution
+    - dimension:mv_marine_cargo_loss_ratio_loss_ratio.Client Attribution
+- id: x-018
+  question: Does the premium in the loss ratio figures reconcile to the premium book for each policy year?
+  expected_sql: |
+    WITH p AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Gross Written Premium (USD)`) AS gwp_p FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium GROUP BY ALL),
+    l AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Gross Written Premium (USD)`) AS gwp_l FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_loss_ratio GROUP BY ALL)
+    SELECT p.uw_year, p.gwp_p AS premium_view_gwp, l.gwp_l AS loss_ratio_view_gwp, p.gwp_p - COALESCE(l.gwp_l, 0) AS difference
+    FROM p FULL OUTER JOIN l ON p.uw_year = l.uw_year ORDER BY p.uw_year
+  tags:
+    - type:cross_view
+    - view:mv_marine_cargo_loss_ratio_premium
+    - view:mv_marine_cargo_loss_ratio_loss_ratio
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - measure:mv_marine_cargo_loss_ratio_loss_ratio.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_premium.Underwriting Year
+    - dimension:mv_marine_cargo_loss_ratio_loss_ratio.Underwriting Year
+- id: x-019
+  question: Do the claim counts in the loss ratio summary match the claims detail by underwriting year?
+  expected_sql: |
+    WITH c AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Claim Count`) AS claims_detail FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL),
+    l AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Claim Count`) AS claims_summary FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_loss_ratio GROUP BY ALL)
+    SELECT l.uw_year, c.claims_detail, l.claims_summary FROM l LEFT JOIN c ON l.uw_year = c.uw_year ORDER BY l.uw_year
+  tags:
+    - type:cross_view
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_loss_ratio
+    - measure:mv_marine_cargo_loss_ratio_claims.Claim Count
+    - measure:mv_marine_cargo_loss_ratio_loss_ratio.Claim Count
+    - dimension:mv_marine_cargo_loss_ratio_claims.Underwriting Year
+    - dimension:mv_marine_cargo_loss_ratio_loss_ratio.Underwriting Year
+- id: x-020
+  question: 'Split general average from other claims: does incurred loss agree between the claims detail and the loss ratio summary?'
+  expected_sql: |
+    WITH c AS (SELECT `Claim Population` AS pop, MEASURE(`Gross Incurred Loss (USD)`) AS gi_detail FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL),
+    l AS (SELECT `Claim Population` AS pop, MEASURE(`Gross Incurred Loss (USD)`) AS gi_summary FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_loss_ratio GROUP BY ALL)
+    SELECT l.pop AS claim_population, c.gi_detail, l.gi_summary FROM l LEFT JOIN c ON l.pop = c.pop ORDER BY l.pop
+  tags:
+    - type:breakdown
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_loss_ratio
+    - measure:mv_marine_cargo_loss_ratio_claims.Gross Incurred Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_loss_ratio.Gross Incurred Loss (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Claim Population
+    - dimension:mv_marine_cargo_loss_ratio_loss_ratio.Claim Population
+    - kpi:general_average
+- id: x-021
+  question: For each loss year, how does incurred loss compare to the premium written in the policy year with the same number?
+  expected_sql: |
+    WITH c AS (SELECT `Accident Year` AS yr, MEASURE(`Gross Incurred Loss (USD)`) AS gi FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL),
+    p AS (SELECT `Underwriting Year` AS yr, MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium GROUP BY ALL)
+    SELECT p.yr AS year, COALESCE(c.gi, 0) AS accident_year_incurred_usd, p.gwp AS underwriting_year_premium_usd, COALESCE(c.gi, 0) / NULLIF(p.gwp, 0) AS ratio
+    FROM p LEFT JOIN c ON p.yr = c.yr ORDER BY p.yr
+  tags:
+    - type:time
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Gross Incurred Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Accident Year
+    - dimension:mv_marine_cargo_loss_ratio_premium.Underwriting Year
+    - kpi:accident_year
+- id: x-022
+  question: For each voyage or storage location, what share of total written premium has been consumed by incurred losses?
+  expected_sql: |
+    WITH c AS (SELECT `Conveyance` AS conveyance, MEASURE(`Gross Incurred Loss (USD)`) AS gi FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL),
+    p AS (SELECT MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium)
+    SELECT c.conveyance, c.gi AS gross_incurred_usd, c.gi / NULLIF(p.gwp, 0) AS share_of_total_premium FROM c CROSS JOIN p ORDER BY c.gi DESC
+  tags:
+    - type:breakdown
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Gross Incurred Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Conveyance
+    - kpi:conveyance_limit
+- id: x-023
+  question: Broken down by claim currency, how much USD incurred loss is there and what fraction of total premium is it?
+  expected_sql: |
+    WITH c AS (SELECT `Claim Currency` AS ccy, MEASURE(`Gross Incurred Loss (USD)`) AS gi FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL),
+    p AS (SELECT MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium)
+    SELECT c.ccy AS claim_currency, c.gi AS gross_incurred_usd, c.gi / NULLIF(p.gwp, 0) AS share_of_total_premium FROM c CROSS JOIN p ORDER BY c.ccy
+  tags:
+    - type:breakdown
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Gross Incurred Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Claim Currency
+    - kpi:reporting_currency_conversion
+- id: x-024
+  question: What is the loss ratio for each type of risk covered?
+  expected_sql: |
+    WITH c AS (SELECT `Risk Covered` AS risk, MEASURE(`Gross Incurred Loss (USD)`) AS gi FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL),
+    p AS (SELECT `Risk Covered` AS risk, MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium GROUP BY ALL)
+    SELECT p.risk AS risk_covered, COALESCE(c.gi, 0) AS gross_incurred_usd, p.gwp AS gross_written_premium_usd, COALESCE(c.gi, 0) / NULLIF(p.gwp, 0) AS gross_loss_ratio
+    FROM p LEFT JOIN c ON p.risk = c.risk ORDER BY p.risk
+  tags:
+    - type:breakdown
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Gross Incurred Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Risk Covered
+    - dimension:mv_marine_cargo_loss_ratio_premium.Risk Covered
+- id: x-025
+  question: Which ten policies have the largest incurred losses, and what premium and loss ratio does each have?
+  expected_sql: |
+    WITH c AS (SELECT `Policy Number` AS policy_number, MEASURE(`Gross Incurred Loss (USD)`) AS gi FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL),
+    p AS (SELECT `Policy Number` AS policy_number, MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium GROUP BY ALL)
+    SELECT c.policy_number, c.gi AS gross_incurred_usd, p.gwp AS gross_written_premium_usd, c.gi / NULLIF(p.gwp, 0) AS gross_loss_ratio
+    FROM c LEFT JOIN p ON c.policy_number = p.policy_number ORDER BY c.gi DESC, c.policy_number LIMIT 10
+  tags:
+    - type:breakdown
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Gross Incurred Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Policy Number
+    - dimension:mv_marine_cargo_loss_ratio_premium.Policy Number
+- id: x-026
+  question: How many policies have losses bigger than the premium they brought in?
+  expected_sql: |
+    WITH c AS (SELECT `Policy Number` AS policy_number, MEASURE(`Gross Incurred Loss (USD)`) AS gi FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL),
+    p AS (SELECT `Policy Number` AS policy_number, MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium GROUP BY ALL)
+    SELECT COUNT(*) AS policies_over_100pct FROM c JOIN p ON c.policy_number = p.policy_number WHERE c.gi > p.gwp
+  tags:
+    - type:filter
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Gross Incurred Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Policy Number
+    - dimension:mv_marine_cargo_loss_ratio_premium.Policy Number
+- id: x-027
+  question: For policies that incepted in the first half of 2021, what premium was written and how much has been incurred on them?
+  expected_sql: |
+    WITH p AS (SELECT `Policy Number` AS policy_number, MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium
+      WHERE `Inception Date` >= DATE'2021-01-01' AND `Inception Date` < DATE'2021-07-01' GROUP BY ALL),
+    c AS (SELECT `Policy Number` AS policy_number, MEASURE(`Gross Incurred Loss (USD)`) AS gi FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL)
+    SELECT COUNT(*) AS policies, SUM(p.gwp) AS gross_written_premium_usd, SUM(COALESCE(c.gi, 0)) AS gross_incurred_usd
+    FROM p LEFT JOIN c ON p.policy_number = c.policy_number
+  tags:
+    - type:time
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Gross Incurred Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Policy Number
+    - dimension:mv_marine_cargo_loss_ratio_premium.Policy Number
+    - dimension:mv_marine_cargo_loss_ratio_premium.Inception Date
+- id: x-028
+  question: Looking at policies that expire during 2025, what is their combined premium, incurred loss and loss ratio?
+  expected_sql: |
+    WITH p AS (SELECT `Policy Number` AS policy_number, MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium
+      WHERE YEAR(`Expiration Date`) = 2025 GROUP BY ALL),
+    c AS (SELECT `Policy Number` AS policy_number, MEASURE(`Gross Incurred Loss (USD)`) AS gi FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL)
+    SELECT SUM(p.gwp) AS gross_written_premium_usd, SUM(COALESCE(c.gi, 0)) AS gross_incurred_usd, SUM(COALESCE(c.gi, 0)) / NULLIF(SUM(p.gwp), 0) AS gross_loss_ratio
+    FROM p LEFT JOIN c ON p.policy_number = c.policy_number
+  tags:
+    - type:time
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Gross Incurred Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Policy Number
+    - dimension:mv_marine_cargo_loss_ratio_premium.Policy Number
+    - dimension:mv_marine_cargo_loss_ratio_premium.Expiration Date
+- id: x-029
+  question: Among policies flagged as having claims, what is the loss ratio, and how much premium comes from claim-free policies?
+  expected_sql: |
+    WITH p AS (SELECT `Has Claims` AS has_claims, MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium GROUP BY ALL),
+    c AS (SELECT MEASURE(`Gross Incurred Loss (USD)`) AS gi FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims)
+    SELECT p.has_claims, p.gwp AS gross_written_premium_usd, CASE WHEN p.has_claims THEN c.gi / NULLIF(p.gwp, 0) END AS gross_loss_ratio
+    FROM p CROSS JOIN c ORDER BY p.has_claims
+  tags:
+    - type:filter
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Gross Incurred Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_premium.Has Claims
+- id: x-030
+  question: By currency, compare premium written in that currency with incurred loss in that same currency (original amounts, not USD).
+  expected_sql: |
+    WITH c AS (SELECT `Claim Currency` AS ccy, MEASURE(`Gross Incurred Loss (Native Currency)`) AS gi_native FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL),
+    p AS (SELECT `Premium Currency` AS ccy, MEASURE(`Gross Written Premium (Premium Currency)`) AS gwp_native FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium GROUP BY ALL)
+    SELECT COALESCE(c.ccy, p.ccy) AS currency, p.gwp_native AS premium_native, c.gi_native AS incurred_native
+    FROM c FULL OUTER JOIN p ON c.ccy = p.ccy ORDER BY currency
+  tags:
+    - type:edge
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Gross Incurred Loss (Native Currency)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (Premium Currency)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Claim Currency
+    - dimension:mv_marine_cargo_loss_ratio_premium.Premium Currency
+    - kpi:reporting_currency_conversion
+- id: x-031
+  question: Are the claim figures and the premium figures valued as at the same date, and what are the totals at that date?
+  expected_sql: |
+    WITH c AS (SELECT `Valuation Date` AS vd, MEASURE(`Gross Incurred Loss (USD)`) AS gi FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL),
+    p AS (SELECT `Valuation Date` AS vd, MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium GROUP BY ALL)
+    SELECT COALESCE(c.vd, p.vd) AS valuation_date, c.gi AS gross_incurred_usd, p.gwp AS gross_written_premium_usd
+    FROM c FULL OUTER JOIN p ON c.vd = p.vd ORDER BY valuation_date
+  tags:
+    - type:edge
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Gross Incurred Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Valuation Date
+    - dimension:mv_marine_cargo_loss_ratio_premium.Valuation Date
+- id: x-032
+  question: Counting only closed claims, what loss ratio does each underwriting year show against its premium?
+  expected_sql: |
+    WITH c AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Gross Incurred Loss (USD)`) AS gi FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims WHERE `Claim Status` = 'Closed' GROUP BY ALL),
+    p AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium GROUP BY ALL)
+    SELECT p.uw_year, COALESCE(c.gi, 0) / NULLIF(p.gwp, 0) AS closed_claim_loss_ratio FROM p LEFT JOIN c ON p.uw_year = c.uw_year ORDER BY p.uw_year
+  tags:
+    - type:filter
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Gross Incurred Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Claim Status
+    - dimension:mv_marine_cargo_loss_ratio_claims.Underwriting Year
+    - dimension:mv_marine_cargo_loss_ratio_premium.Underwriting Year
+    - kpi:claim_status
+- id: x-033
+  question: Across the whole portfolio, how many times the average policy premium is the average claim?
+  expected_sql: |
+    WITH c AS (SELECT MEASURE(`Average Claim Severity (USD)`) AS sev FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims),
+    p AS (SELECT MEASURE(`Average Premium per Policy (USD)`) AS avg_prem FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium)
+    SELECT c.sev AS avg_claim_severity_usd, p.avg_prem AS avg_premium_per_policy_usd, c.sev / NULLIF(p.avg_prem, 0) AS multiple FROM c CROSS JOIN p
+  tags:
+    - type:ratio
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Average Claim Severity (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Average Premium per Policy (USD)
+    - kpi:average_claim_severity
+- id: x-034
+  question: In each claim currency, show paid, outstanding and incurred in the original currency next to the total USD premium.
+  expected_sql: |
+    WITH c AS (SELECT `Claim Currency` AS ccy, MEASURE(`Paid Loss (Native Currency)`) AS paid_native, MEASURE(`Outstanding Loss (Native Currency)`) AS os_native,
+      MEASURE(`Gross Incurred Loss (Native Currency)`) AS gi_native FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL),
+    p AS (SELECT MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium)
+    SELECT c.ccy AS claim_currency, c.paid_native, c.os_native, c.gi_native, p.gwp AS total_premium_usd FROM c CROSS JOIN p ORDER BY c.ccy
+  tags:
+    - type:breakdown
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Paid Loss (Native Currency)
+    - measure:mv_marine_cargo_loss_ratio_claims.Outstanding Loss (Native Currency)
+    - measure:mv_marine_cargo_loss_ratio_claims.Gross Incurred Loss (Native Currency)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Claim Currency
+- id: x-035
+  question: How many general average claims arose per hundred policies in each underwriting year?
+  expected_sql: |
+    WITH c AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`General Average Claim Count`) AS ga_claims FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL),
+    p AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Policy Count`) AS pc FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium GROUP BY ALL)
+    SELECT p.uw_year, COALESCE(c.ga_claims, 0) AS ga_claim_count, p.pc AS policy_count, 100.0 * COALESCE(c.ga_claims, 0) / NULLIF(p.pc, 0) AS ga_claims_per_100_policies
+    FROM p LEFT JOIN c ON p.uw_year = c.uw_year ORDER BY p.uw_year
+  tags:
+    - type:ratio
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.General Average Claim Count
+    - measure:mv_marine_cargo_loss_ratio_premium.Policy Count
+    - dimension:mv_marine_cargo_loss_ratio_claims.Underwriting Year
+    - dimension:mv_marine_cargo_loss_ratio_premium.Underwriting Year
+    - kpi:general_average
+- id: x-036
+  question: Excluding general average, what is each year's loss ratio, and does it match the non general average loss ratio reported?
+  expected_sql: |
+    WITH c AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Non General Average Incurred Loss (USD)`) AS gi FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL),
+    p AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium GROUP BY ALL),
+    l AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Gross Loss Ratio`) AS lr FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_loss_ratio WHERE `Claim Population` = 'Non General Average' GROUP BY ALL)
+    SELECT p.uw_year, COALESCE(c.gi, 0) / NULLIF(p.gwp, 0) AS rebuilt_non_ga_lr, l.lr AS reported_non_ga_lr
+    FROM p LEFT JOIN c ON p.uw_year = c.uw_year LEFT JOIN l ON p.uw_year = l.uw_year ORDER BY p.uw_year
+  tags:
+    - type:cross_view
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - view:mv_marine_cargo_loss_ratio_loss_ratio
+    - measure:mv_marine_cargo_loss_ratio_claims.Non General Average Incurred Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - measure:mv_marine_cargo_loss_ratio_loss_ratio.Gross Loss Ratio
+    - dimension:mv_marine_cargo_loss_ratio_loss_ratio.Claim Population
+    - dimension:mv_marine_cargo_loss_ratio_loss_ratio.Underwriting Year
+    - kpi:general_average
+- id: x-037
+  question: Overall, does the net loss ratio reported agree with net incurred divided by total written premium?
+  expected_sql: |
+    WITH c AS (SELECT MEASURE(`Net Incurred Loss (USD)`) AS ni FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims),
+    p AS (SELECT MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium),
+    l AS (SELECT MEASURE(`Net Loss Ratio`) AS nlr, MEASURE(`Net Incurred Loss (USD)`) AS ni_l FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_loss_ratio)
+    SELECT c.ni / NULLIF(p.gwp, 0) AS rebuilt_net_lr, l.nlr AS reported_net_lr, c.ni AS net_incurred_detail, l.ni_l AS net_incurred_summary FROM c CROSS JOIN p CROSS JOIN l
+  tags:
+    - type:cross_view
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - view:mv_marine_cargo_loss_ratio_loss_ratio
+    - measure:mv_marine_cargo_loss_ratio_claims.Net Incurred Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - measure:mv_marine_cargo_loss_ratio_loss_ratio.Net Loss Ratio
+    - measure:mv_marine_cargo_loss_ratio_loss_ratio.Net Incurred Loss (USD)
+    - kpi:net_loss_ratio
+- id: x-038
+  question: Leaving out the immature 2026 year, what is the overall loss ratio for 2021 to 2025?
+  expected_sql: |
+    WITH c AS (SELECT MEASURE(`Gross Incurred Loss (USD)`) AS gi FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims WHERE `Underwriting Year` BETWEEN 2021 AND 2025),
+    p AS (SELECT MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium WHERE `Underwriting Year` BETWEEN 2021 AND 2025)
+    SELECT c.gi AS gross_incurred_usd, p.gwp AS gross_written_premium_usd, c.gi / NULLIF(p.gwp, 0) AS gross_loss_ratio FROM c CROSS JOIN p
+  tags:
+    - type:time
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Gross Incurred Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Underwriting Year
+    - dimension:mv_marine_cargo_loss_ratio_premium.Underwriting Year
+- id: x-039
+  question: How did the loss ratio move from one underwriting year to the next, using incurred losses and written premium?
+  expected_sql: |
+    WITH c AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Gross Incurred Loss (USD)`) AS gi FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL),
+    p AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium GROUP BY ALL),
+    y AS (SELECT p.uw_year, COALESCE(c.gi, 0) / NULLIF(p.gwp, 0) AS lr FROM p LEFT JOIN c ON p.uw_year = c.uw_year)
+    SELECT uw_year, lr AS gross_loss_ratio, lr - LAG(lr) OVER (ORDER BY uw_year) AS change_vs_prior_year FROM y ORDER BY uw_year
+  tags:
+    - type:time
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Gross Incurred Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Underwriting Year
+    - dimension:mv_marine_cargo_loss_ratio_premium.Underwriting Year
+- id: x-040
+  question: Among clients with at least one million dollars of premium, who has the worst loss ratio?
+  expected_sql: |
+    WITH p AS (SELECT `Client Party ID` AS client_party_id, `Client Name` AS client_name, MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium WHERE `Client Party ID` IS NOT NULL GROUP BY ALL),
+    c AS (SELECT `Client Party ID` AS client_party_id, MEASURE(`Gross Incurred Loss (USD)`) AS gi FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL)
+    SELECT p.client_name, p.gwp AS gross_written_premium_usd, COALESCE(c.gi, 0) AS gross_incurred_usd, COALESCE(c.gi, 0) / NULLIF(p.gwp, 0) AS gross_loss_ratio
+    FROM p LEFT JOIN c ON p.client_party_id = c.client_party_id WHERE p.gwp >= 1000000 ORDER BY gross_loss_ratio DESC, p.client_name LIMIT 1
+  tags:
+    - type:filter
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Gross Incurred Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Client Party ID
+    - dimension:mv_marine_cargo_loss_ratio_premium.Client Party ID
+    - dimension:mv_marine_cargo_loss_ratio_premium.Client Name
+- id: x-041
+  question: What's the LR per year of account if I take total incurred over GWP?
+  expected_sql: |
+    WITH c AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Gross Incurred Loss (USD)`) AS gi FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL),
+    p AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium GROUP BY ALL)
+    SELECT p.uw_year, COALESCE(c.gi, 0) / NULLIF(p.gwp, 0) AS gross_loss_ratio FROM p LEFT JOIN c ON p.uw_year = c.uw_year ORDER BY p.uw_year
+  tags:
+    - type:synonym
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Gross Incurred Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Underwriting Year
+    - dimension:mv_marine_cargo_loss_ratio_premium.Underwriting Year
+    - kpi:gross_loss_ratio
+- id: x-042
+  question: How much S&S have we recovered compared with EP?
+  expected_sql: |
+    WITH c AS (SELECT MEASURE(`Recoveries (USD)`) AS rec FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims),
+    p AS (SELECT MEASURE(`Gross Written Premium (USD)`) AS ep FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium)
+    SELECT c.rec AS recoveries_usd, p.ep AS earned_premium_proxy_usd, c.rec / NULLIF(p.ep, 0) AS recoveries_to_premium FROM c CROSS JOIN p
+  tags:
+    - type:synonym
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Recoveries (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - kpi:recoveries
+- id: x-043
+  question: For each underwriting year, compare reported claim frequency with the share of policies that actually had a claim.
+  expected_sql: |
+    WITH l AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Claim Frequency`) AS freq FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_loss_ratio GROUP BY ALL),
+    c AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Policies With Claims`) AS pwc FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL),
+    p AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Policy Count`) AS pc FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium GROUP BY ALL)
+    SELECT l.uw_year, l.freq AS claim_frequency, COALESCE(c.pwc, 0) / NULLIF(p.pc, 0) AS share_of_policies_with_claims
+    FROM l LEFT JOIN c ON l.uw_year = c.uw_year LEFT JOIN p ON l.uw_year = p.uw_year ORDER BY l.uw_year
+  tags:
+    - type:cross_view
+    - view:mv_marine_cargo_loss_ratio_loss_ratio
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_loss_ratio.Claim Frequency
+    - measure:mv_marine_cargo_loss_ratio_claims.Policies With Claims
+    - measure:mv_marine_cargo_loss_ratio_premium.Policy Count
+    - dimension:mv_marine_cargo_loss_ratio_loss_ratio.Underwriting Year
+    - dimension:mv_marine_cargo_loss_ratio_claims.Underwriting Year
+    - dimension:mv_marine_cargo_loss_ratio_premium.Underwriting Year
+    - kpi:claim_frequency
+- id: x-044
+  question: Do the policy counts in the loss ratio summary agree with the policy book per underwriting year?
+  expected_sql: |
+    WITH l AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Policy Count`) AS pc_l FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_loss_ratio GROUP BY ALL),
+    p AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Policy Count`) AS pc_p FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium GROUP BY ALL)
+    SELECT p.uw_year, p.pc_p AS policy_book_count, l.pc_l AS loss_ratio_summary_count FROM p LEFT JOIN l ON p.uw_year = l.uw_year ORDER BY p.uw_year
+  tags:
+    - type:cross_view
+    - view:mv_marine_cargo_loss_ratio_loss_ratio
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_loss_ratio.Policy Count
+    - measure:mv_marine_cargo_loss_ratio_premium.Policy Count
+    - dimension:mv_marine_cargo_loss_ratio_loss_ratio.Underwriting Year
+    - dimension:mv_marine_cargo_loss_ratio_premium.Underwriting Year
+- id: x-045
+  question: Are there any clients with claims who do not appear in the premium data?
+  expected_sql: |
+    WITH c AS (SELECT `Client Party ID` AS client_party_id, `Client Name` AS client_name, MEASURE(`Claim Count`) AS claims FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL),
+    p AS (SELECT `Client Party ID` AS client_party_id, MEASURE(`Policy Count`) AS pc FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium WHERE `Client Party ID` IS NOT NULL GROUP BY ALL)
+    SELECT c.client_party_id, c.client_name, c.claims AS claim_count FROM c LEFT JOIN p ON c.client_party_id = p.client_party_id
+    WHERE p.client_party_id IS NULL ORDER BY c.client_party_id
+  tags:
+    - type:edge
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Claim Count
+    - measure:mv_marine_cargo_loss_ratio_premium.Policy Count
+    - dimension:mv_marine_cargo_loss_ratio_claims.Client Party ID
+    - dimension:mv_marine_cargo_loss_ratio_claims.Client Name
+    - dimension:mv_marine_cargo_loss_ratio_premium.Client Party ID
+- id: x-046
+  question: Does the average claim severity in the loss ratio summary agree with the claims detail for each underwriting year?
+  expected_sql: |
+    WITH l AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Average Claim Severity (USD)`) AS sev_l FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_loss_ratio GROUP BY ALL),
+    c AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Average Claim Severity (USD)`) AS sev_c FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL)
+    SELECT l.uw_year, l.sev_l AS summary_severity_usd, c.sev_c AS detail_severity_usd FROM l LEFT JOIN c ON l.uw_year = c.uw_year ORDER BY l.uw_year
+  tags:
+    - type:cross_view
+    - view:mv_marine_cargo_loss_ratio_loss_ratio
+    - view:mv_marine_cargo_loss_ratio_claims
+    - measure:mv_marine_cargo_loss_ratio_loss_ratio.Average Claim Severity (USD)
+    - measure:mv_marine_cargo_loss_ratio_claims.Average Claim Severity (USD)
+    - dimension:mv_marine_cargo_loss_ratio_loss_ratio.Underwriting Year
+    - dimension:mv_marine_cargo_loss_ratio_claims.Underwriting Year
+    - kpi:average_claim_severity
+- id: x-047
+  question: For each underwriting year, what are the earliest and latest loss dates, and how much premium was written that year?
+  expected_sql: |
+    WITH c AS (SELECT uw_year, MIN(accident_date) AS first_loss_date, MAX(accident_date) AS last_loss_date FROM (
+      SELECT `Underwriting Year` AS uw_year, `Accident Date` AS accident_date, MEASURE(`Claim Count`) AS claims FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL) WHERE claims > 0 GROUP BY uw_year),
+    p AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium GROUP BY ALL)
+    SELECT p.uw_year, c.first_loss_date, c.last_loss_date, p.gwp AS gross_written_premium_usd FROM p LEFT JOIN c ON p.uw_year = c.uw_year ORDER BY p.uw_year
+  tags:
+    - type:time
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Claim Count
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Accident Date
+    - dimension:mv_marine_cargo_loss_ratio_claims.Underwriting Year
+    - dimension:mv_marine_cargo_loss_ratio_premium.Underwriting Year
+- id: x-048
+  question: What is our single largest claim, and how does it compare to the premium on its policy?
+  expected_sql: |
+    WITH c AS (SELECT `Claim ID` AS claim_id, `Policy Number` AS policy_number, MEASURE(`Gross Incurred Loss (USD)`) AS gi FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL ORDER BY gi DESC, claim_id LIMIT 1),
+    p AS (SELECT `Policy Number` AS policy_number, MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium GROUP BY ALL)
+    SELECT c.claim_id, c.policy_number, c.gi AS claim_incurred_usd, p.gwp AS policy_premium_usd, c.gi / NULLIF(p.gwp, 0) AS claim_to_premium
+    FROM c LEFT JOIN p ON c.policy_number = p.policy_number
+  tags:
+    - type:edge
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Gross Incurred Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Claim ID
+    - dimension:mv_marine_cargo_loss_ratio_claims.Policy Number
+    - dimension:mv_marine_cargo_loss_ratio_premium.Policy Number
+- id: x-049
+  question: For each global party, show the reported loss ratio and how many policies it holds.
+  expected_sql: |
+    WITH l AS (SELECT `Global Party ID` AS gp, MEASURE(`Gross Loss Ratio`) AS lr FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_loss_ratio WHERE `Global Party ID` IS NOT NULL GROUP BY ALL),
+    p AS (SELECT `Global Party ID` AS gp, MEASURE(`Policy Count`) AS pc FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium WHERE `Global Party ID` IS NOT NULL GROUP BY ALL)
+    SELECT l.gp AS global_party_id, l.lr AS gross_loss_ratio, p.pc AS policy_count FROM l LEFT JOIN p ON l.gp = p.gp ORDER BY l.lr DESC NULLS LAST, l.gp
+  tags:
+    - type:breakdown
+    - view:mv_marine_cargo_loss_ratio_loss_ratio
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_loss_ratio.Gross Loss Ratio
+    - measure:mv_marine_cargo_loss_ratio_premium.Policy Count
+    - dimension:mv_marine_cargo_loss_ratio_loss_ratio.Global Party ID
+    - dimension:mv_marine_cargo_loss_ratio_premium.Global Party ID
+- id: x-050
+  question: Which five insureds have the highest loss ratio, and what is their average premium per policy?
+  expected_sql: |
+    WITH l AS (SELECT `Client Party ID` AS client_party_id, `Client Name` AS client_name, MEASURE(`Gross Loss Ratio`) AS lr FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_loss_ratio WHERE `Client Party ID` IS NOT NULL GROUP BY ALL),
+    p AS (SELECT `Client Party ID` AS client_party_id, MEASURE(`Average Premium per Policy (USD)`) AS avg_prem FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium WHERE `Client Party ID` IS NOT NULL GROUP BY ALL)
+    SELECT l.client_name, l.lr AS gross_loss_ratio, p.avg_prem AS avg_premium_per_policy_usd FROM l LEFT JOIN p ON l.client_party_id = p.client_party_id
+    WHERE l.lr IS NOT NULL ORDER BY l.lr DESC, l.client_name LIMIT 5
+  tags:
+    - type:breakdown
+    - view:mv_marine_cargo_loss_ratio_loss_ratio
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_loss_ratio.Gross Loss Ratio
+    - measure:mv_marine_cargo_loss_ratio_premium.Average Premium per Policy (USD)
+    - dimension:mv_marine_cargo_loss_ratio_loss_ratio.Client Name
+    - dimension:mv_marine_cargo_loss_ratio_loss_ratio.Client Party ID
+    - dimension:mv_marine_cargo_loss_ratio_premium.Client Party ID
+- id: x-051
+  question: For claims with a general average interest versus those without, how much has been incurred and what share of total premium does each represent?
+  expected_sql: |
+    WITH c AS (SELECT `Is General Average` AS is_ga, MEASURE(`Gross Incurred Loss (USD)`) AS gi FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims GROUP BY ALL),
+    p AS (SELECT MEASURE(`Gross Written Premium (USD)`) AS gwp FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium)
+    SELECT c.is_ga AS is_general_average, c.gi AS gross_incurred_usd, c.gi / NULLIF(p.gwp, 0) AS share_of_total_premium FROM c CROSS JOIN p ORDER BY c.is_ga
+  tags:
+    - type:breakdown
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Gross Incurred Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
+    - dimension:mv_marine_cargo_loss_ratio_claims.Is General Average
+    - kpi:general_average
+- id: x-052
+  question: What is our total incurred loss and our total written premium?
+  expected_sql: |
+    SELECT (SELECT MEASURE(`Gross Incurred Loss (USD)`) FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims) AS gross_incurred_usd,
+           (SELECT MEASURE(`Gross Written Premium (USD)`) FROM ${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium) AS gross_written_premium_usd
+  tags:
+    - type:simple
+    - view:mv_marine_cargo_loss_ratio_claims
+    - view:mv_marine_cargo_loss_ratio_premium
+    - measure:mv_marine_cargo_loss_ratio_claims.Gross Incurred Loss (USD)
+    - measure:mv_marine_cargo_loss_ratio_premium.Gross Written Premium (USD)
