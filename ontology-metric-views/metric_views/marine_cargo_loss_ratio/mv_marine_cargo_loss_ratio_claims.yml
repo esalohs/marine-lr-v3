@@ -1,0 +1,195 @@
+# subdomain: claims_experience
+# Claim financial grain: one row of source = one claim x participation x currency (fct_claim_financial).
+# General average is modelled here as a population (dimension + filtered measures), not as a separate view,
+# because it has no table or grain of its own (docs/research/05_domain_subdomain_proposal.md).
+version: 1.1
+comment: "Marine cargo claim financials (incurred, paid, outstanding, recoveries, claim counts) at claim x participation x currency grain, valued at the single valuation snapshot. USD measures use ECLIPSE FX rates (latest daily rate on or before the valuation date) and add up across currencies; native-currency measures are only meaningful when grouped by Claim Currency. Underwriting year is the policy inception year. General average claims are tracked as their own population (Claim Population). No recoveries are recorded yet, so gross and net incurred are equal."
+
+source: ${source_catalog}.${source_schema}.fct_claim_financial
+
+joins:
+  # verified: fct_claim_financial -> dim_policy on policy_id = policy_id, orphan_rate 0.0
+  - name: policy
+    source: ${source_catalog}.${source_schema}.dim_policy
+    on: source.policy_id = policy.policy_id
+    cardinality: many_to_one
+    rely:
+      at_most_one_match: true
+  # verified: fct_claim_financial -> dim_client on client_party_id = client_party_id, orphan_rate 0.0
+  - name: client
+    source: ${source_catalog}.${source_schema}.dim_client
+    on: source.client_party_id = client.client_party_id
+    cardinality: many_to_one
+    rely:
+      at_most_one_match: true
+
+dimensions:
+  - name: Underwriting Year
+    expr: source.underwriting_year
+    comment: "Policy inception year the claim is attributed to (year of account)"
+    synonyms:
+      - Policy Year
+      - Year of Account
+      - UW Year
+  - name: Accident Year
+    expr: YEAR(source.accident_date)
+    comment: "Calendar year of the incident date"
+    synonyms:
+      - Loss Year
+      - Occurrence Year
+  - name: Accident Date
+    expr: source.accident_date
+    comment: "Incident date of the claim"
+    format:
+      type: date
+      date_format: year_month_day
+  - name: Claim ID
+    expr: source.claim_id
+    comment: "Claim identifier; a claim has several rows (participations and currencies)"
+  - name: Policy Number
+    expr: policy.policy_number
+    comment: "PAS policy number of the claim's policy"
+  - name: Risk Covered
+    expr: policy.risk_covered
+    comment: "Risk covered by the policy"
+  - name: Client Name
+    expr: client.client_name
+    comment: "Insured client party name (never a broker office); sensitive"
+    synonyms:
+      - Insured
+      - Client
+  - name: Client Party ID
+    expr: source.client_party_id
+    comment: "Insured client party identifier"
+  - name: Global Party ID
+    expr: client.global_party_id
+    comment: "Global party grouping approved client name variants (45 parties map to 44 global parties)"
+  - name: Claim Currency
+    expr: source.currency_code
+    comment: "Native claim currency (ISO 4217: USD, GBP, EUR)"
+  - name: Is General Average
+    expr: source.is_general_average
+    comment: "True when the claim has a general average interest line"
+    synonyms:
+      - GA
+  - name: Claim Population
+    expr: CASE WHEN source.is_general_average THEN 'General Average' ELSE 'Non General Average' END
+    comment: "General average claims are tracked as their own population because they take years to adjust"
+    synonyms:
+      - GA population
+  - name: Conveyance
+    expr: source.conveyance_proxy
+    comment: "Conveyance grouping: voyage route or storage location, used as a proxy (no vessel or voyage data in the source)"
+    synonyms:
+      - Voyage
+      - Location
+  - name: Claim Status
+    expr: source.claim_status_code
+    comment: "Claim open or closed status (Open, Closed)"
+    synonyms:
+      - Claim Status Code
+      - Open or Closed
+  - name: Valuation Date
+    expr: source.valued_as_of
+    comment: "Valuation (as at) date of the claim figures"
+    format:
+      type: date
+      date_format: year_month_day
+
+measures:
+  - name: Gross Incurred Loss (USD)
+    expr: SUM(source.gross_incurred_usd)
+    comment: "Paid plus outstanding before recoveries, USD"
+    synonyms:
+      - Incurred
+      - Total Incurred
+      - Incurred Claims
+      - Gross Incurred
+    format:
+      type: currency
+      currency_code: USD
+  - name: Net Incurred Loss (USD)
+    expr: SUM(source.net_incurred_usd)
+    comment: "Gross incurred less recoveries, USD; equals gross incurred while no recoveries are recorded"
+    synonyms:
+      - Net Incurred
+      - Incurred Net of Recoveries
+    format:
+      type: currency
+      currency_code: USD
+  - name: Paid Loss (USD)
+    expr: SUM(source.paid_usd)
+    comment: "Cumulative paid loss to the valuation date, USD"
+    synonyms:
+      - Paid
+      - Paid Indemnity
+      - Settled
+    format:
+      type: currency
+      currency_code: USD
+  - name: Outstanding Loss (USD)
+    expr: SUM(source.outstanding_usd)
+    comment: "Case reserve at the valuation date (incurred minus paid), USD"
+    synonyms:
+      - Outstanding
+      - OS
+      - Case Reserve
+    format:
+      type: currency
+      currency_code: USD
+  - name: Recoveries (USD)
+    expr: SUM(source.recovered_usd)
+    comment: "Realized recoveries (salvage, subrogation, other), USD; 0 in the current data (no recoveries source yet)"
+    synonyms:
+      - Salvage and Subrogation
+      - Recovered
+      - S&S
+    format:
+      type: currency
+      currency_code: USD
+  - name: Gross Incurred Loss (Native Currency)
+    expr: SUM(source.gross_incurred)
+    comment: "Gross incurred in the native claim currency; only meaningful when grouped or filtered by Claim Currency"
+  - name: Paid Loss (Native Currency)
+    expr: SUM(source.paid)
+    comment: "Paid loss in the native claim currency; only meaningful when grouped or filtered by Claim Currency"
+  - name: Outstanding Loss (Native Currency)
+    expr: SUM(source.outstanding)
+    comment: "Outstanding loss in the native claim currency; only meaningful when grouped or filtered by Claim Currency"
+  - name: Claim Count
+    expr: SUM(source.claim_count)
+    comment: "Number of distinct claims (claim_count is 1 on exactly one row per claim); never count rows"
+    synonyms:
+      - Number of Claims
+  - name: Open Claim Count
+    expr: COUNT(DISTINCT source.claim_id) FILTER (WHERE source.claim_status_code = 'Open')
+    comment: "Number of distinct claims with status Open"
+  - name: Average Claim Severity (USD)
+    expr: MEASURE(`Gross Incurred Loss (USD)`) / NULLIF(MEASURE(`Claim Count`), 0)
+    comment: "Gross incurred loss per claim, USD"
+    synonyms:
+      - Severity
+      - Average Claim Cost
+    format:
+      type: currency
+      currency_code: USD
+  - name: General Average Incurred Loss (USD)
+    expr: SUM(source.gross_incurred_usd) FILTER (WHERE source.is_general_average)
+    comment: "Gross incurred on general average claims only, USD"
+    synonyms:
+      - GA Incurred
+    format:
+      type: currency
+      currency_code: USD
+  - name: Non General Average Incurred Loss (USD)
+    expr: SUM(source.gross_incurred_usd) FILTER (WHERE NOT source.is_general_average)
+    comment: "Gross incurred excluding general average claims, USD"
+    format:
+      type: currency
+      currency_code: USD
+  - name: General Average Claim Count
+    expr: SUM(source.claim_count) FILTER (WHERE source.is_general_average)
+    comment: "Number of distinct general average claims"
+  - name: Policies With Claims
+    expr: COUNT(DISTINCT source.policy_id)
+    comment: "Number of distinct policies that have at least one claim row"

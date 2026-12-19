@@ -1,0 +1,129 @@
+# subdomain: loss_ratio_performance
+# Grain: one row of source = underwriting year x client x population (loss_ratio_by_year_client, pre-aggregated by de_pipeline).
+# Ratios are recomputed from summed numerators and denominators; the per-row ratio columns are never aggregated.
+version: 1.1
+comment: "Marine cargo loss ratio by underwriting year (policy inception year), client and claim population. Headline loss ratio is gross incurred over gross written premium (premium as recorded, a proxy for earned premium); net loss ratio is also shown and equals gross while no recoveries are recorded. Amounts in USD (ECLIPSE FX). The general average population carries no premium (premium sits on the non general average rows), so its ratios are null; 2026 has premium and no claims, so its loss ratio is 0."
+
+source: ${source_catalog}.${source_schema}.loss_ratio_by_year_client
+
+joins:
+  # verified: loss_ratio_by_year_client -> dim_client on client_party_id = client_party_id, orphan_rate 0.0
+  - name: client
+    source: ${source_catalog}.${source_schema}.dim_client
+    on: source.client_party_id = client.client_party_id
+    cardinality: many_to_one
+    rely:
+      at_most_one_match: true
+
+dimensions:
+  - name: Underwriting Year
+    expr: source.underwriting_year
+    comment: "Policy inception year (year of account); 2026 is immature (2 policies, no claims)"
+    synonyms:
+      - Policy Year
+      - Year of Account
+      - UW Year
+  - name: Claim Population
+    expr: CASE WHEN source.population = 'general_average' THEN 'General Average' ELSE 'Non General Average' END
+    comment: "General average claims tracked as their own population; premium is on Non General Average"
+    synonyms:
+      - GA population
+  - name: Client Name
+    expr: COALESCE(client.client_name, 'Unattributed client')
+    comment: "Insured client party name; 'Unattributed client' for premium of policies with no client; sensitive"
+    synonyms:
+      - Insured
+      - Client
+  - name: Client Party ID
+    expr: source.client_party_id
+    comment: "Insured client party identifier; null for unattributed premium"
+  - name: Global Party ID
+    expr: client.global_party_id
+    comment: "Global party grouping approved client name variants"
+  - name: Client Attribution
+    expr: CASE WHEN source.client_party_id IS NULL THEN 'Unattributed' ELSE 'Attributed' END
+    comment: "Whether the row is attributed to a client"
+
+measures:
+  - name: Gross Incurred Loss (USD)
+    expr: SUM(source.gross_incurred_usd)
+    comment: "Paid plus outstanding before recoveries, USD (loss ratio numerator)"
+    synonyms:
+      - Incurred
+      - Total Incurred
+      - Incurred Claims
+    format:
+      type: currency
+      currency_code: USD
+  - name: Net Incurred Loss (USD)
+    expr: SUM(source.net_incurred_usd)
+    comment: "Gross incurred less recoveries, USD; equals gross while no recoveries are recorded"
+    synonyms:
+      - Net Incurred
+    format:
+      type: currency
+      currency_code: USD
+  - name: Gross Written Premium (USD)
+    expr: SUM(source.gross_premium_usd)
+    comment: "Gross written premium as recorded, USD (loss ratio denominator; proxy for earned premium)"
+    synonyms:
+      - Gross Premium
+      - GWP
+      - Earned Premium
+    format:
+      type: currency
+      currency_code: USD
+  - name: Claim Count
+    expr: SUM(source.claim_count)
+    comment: "Number of distinct claims"
+    synonyms:
+      - Number of Claims
+  - name: Policy Count
+    expr: SUM(source.policy_count)
+    comment: "Number of policies (0 on the general average population)"
+  - name: Gross Loss Ratio
+    expr: MEASURE(`Gross Incurred Loss (USD)`) / NULLIF(MEASURE(`Gross Written Premium (USD)`), 0)
+    comment: "Headline loss ratio: gross incurred / gross written premium, fraction 0-1 (not a percentage value); null where premium is 0"
+    synonyms:
+      - Loss Ratio
+      - LR
+      - Gross LR
+      - Loss Ratio %
+    format:
+      type: percentage
+  - name: Net Loss Ratio
+    expr: MEASURE(`Net Incurred Loss (USD)`) / NULLIF(MEASURE(`Gross Written Premium (USD)`), 0)
+    comment: "Net incurred / gross written premium, fraction 0-1 (not a percentage value); equals gross loss ratio while no recoveries are recorded"
+    synonyms:
+      - Net LR
+      - Loss Ratio Net of Recoveries
+    format:
+      type: percentage
+  - name: Claim Frequency
+    expr: MEASURE(`Claim Count`) / NULLIF(MEASURE(`Policy Count`), 0)
+    comment: "Claims per policy (proxy: no shipment count or declared value exposure); a rate, not a fraction of 1"
+    synonyms:
+      - Frequency
+  - name: Average Claim Severity (USD)
+    expr: MEASURE(`Gross Incurred Loss (USD)`) / NULLIF(MEASURE(`Claim Count`), 0)
+    comment: "Gross incurred loss per claim, USD"
+    synonyms:
+      - Severity
+    format:
+      type: currency
+      currency_code: USD
+
+materialization:
+  mode: relaxed
+  schedule: every 6 hours
+  materialized_views:
+    - name: loss_ratio_by_year_population
+      type: aggregated
+      dimensions:
+        - Underwriting Year
+        - Claim Population
+      measures:
+        - "*"
+      refresh_policy: auto
+      cluster_by:
+        auto: true

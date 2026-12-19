@@ -1,0 +1,20 @@
+[
+  {
+    "name": "mv_marine_cargo_loss_ratio_claims",
+    "yaml_path": "metric_views/marine_cargo_loss_ratio/mv_marine_cargo_loss_ratio_claims.yml",
+    "domain": "marine_cargo_loss_ratio",
+    "subdomain": "claims_experience"
+  },
+  {
+    "name": "mv_marine_cargo_loss_ratio_loss_ratio",
+    "yaml_path": "metric_views/marine_cargo_loss_ratio/mv_marine_cargo_loss_ratio_loss_ratio.yml",
+    "domain": "marine_cargo_loss_ratio",
+    "subdomain": "loss_ratio_performance"
+  },
+  {
+    "name": "mv_marine_cargo_loss_ratio_premium",
+    "yaml_path": "metric_views/marine_cargo_loss_ratio/mv_marine_cargo_loss_ratio_premium.yml",
+    "domain": "marine_cargo_loss_ratio",
+    "subdomain": "premium_exposure"
+  }
+]

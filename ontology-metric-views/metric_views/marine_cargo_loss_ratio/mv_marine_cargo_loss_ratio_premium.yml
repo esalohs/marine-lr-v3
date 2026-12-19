@@ -1,0 +1,104 @@
+# subdomain: premium_exposure
+# Policy grain: one row of source = one PAS policy with its gross written premium (fct_premium).
+version: 1.1
+comment: "Marine cargo policies and gross written premium by underwriting year (policy inception year) and client. Premium is written premium as recorded (no earned, deposit or adjusted premium is available), so it stands in for earned premium in loss ratios. USD uses ECLIPSE FX rates; all premium is currently in USD. Policies without a client are kept under 'Unattributed client'."
+
+source: ${source_catalog}.${source_schema}.fct_premium
+
+joins:
+  # verified: fct_premium -> dim_policy on policy_id = policy_id, orphan_rate 0.0
+  - name: policy
+    source: ${source_catalog}.${source_schema}.dim_policy
+    on: source.policy_id = policy.policy_id
+    cardinality: many_to_one
+    rely:
+      at_most_one_match: true
+  # verified: fct_premium -> dim_client on client_party_id = client_party_id, orphan_rate 0.0
+  - name: client
+    source: ${source_catalog}.${source_schema}.dim_client
+    on: source.client_party_id = client.client_party_id
+    cardinality: many_to_one
+    rely:
+      at_most_one_match: true
+
+dimensions:
+  - name: Underwriting Year
+    expr: source.underwriting_year
+    comment: "Policy inception year (year of account); 2026 is immature (2 policies, no claims)"
+    synonyms:
+      - Policy Year
+      - Year of Account
+      - UW Year
+  - name: Policy Number
+    expr: policy.policy_number
+    comment: "PAS policy number"
+  - name: Inception Date
+    expr: policy.inception
+    comment: "Policy inception date"
+    format:
+      type: date
+      date_format: year_month_day
+  - name: Expiration Date
+    expr: policy.expiration
+    comment: "Policy expiry date (inclusive)"
+    format:
+      type: date
+      date_format: year_month_day
+  - name: Risk Covered
+    expr: policy.risk_covered
+    comment: "Risk covered by the policy"
+  - name: Premium Currency
+    expr: source.premium_currency_code
+    comment: "Premium currency (ISO 4217)"
+  - name: Has Claims
+    expr: policy.has_claims
+    comment: "True when the policy has at least one claim"
+  - name: Client Name
+    expr: COALESCE(client.client_name, 'Unattributed client')
+    comment: "Insured client party name; 'Unattributed client' for policies with no client; sensitive"
+    synonyms:
+      - Insured
+      - Client
+  - name: Client Party ID
+    expr: source.client_party_id
+    comment: "Insured client party identifier; null for unattributed policies"
+  - name: Global Party ID
+    expr: client.global_party_id
+    comment: "Global party grouping approved client name variants"
+  - name: Client Attribution
+    expr: CASE WHEN source.client_party_id IS NULL THEN 'Unattributed' ELSE 'Attributed' END
+    comment: "Whether the policy's premium is attributed to a client (10 policies are not)"
+  - name: Valuation Date
+    expr: source.valuation_date
+    comment: "Valuation (as at) date of the premium figures"
+    format:
+      type: date
+      date_format: year_month_day
+
+measures:
+  - name: Gross Written Premium (USD)
+    expr: SUM(source.gross_premium_usd)
+    comment: "Gross written premium as recorded, USD; proxy for earned premium (no earned or adjusted premium available)"
+    synonyms:
+      - Gross Premium
+      - GWP
+      - Written Premium
+      - Earned Premium
+      - EP
+    format:
+      type: currency
+      currency_code: USD
+  - name: Gross Written Premium (Premium Currency)
+    expr: SUM(source.gross_premium)
+    comment: "Gross written premium in the premium currency; only meaningful when grouped or filtered by Premium Currency"
+  - name: Policy Count
+    expr: SUM(source.policy_count)
+    comment: "Number of policies"
+    synonyms:
+      - Number of Policies
+  - name: Average Premium per Policy (USD)
+    expr: MEASURE(`Gross Written Premium (USD)`) / NULLIF(MEASURE(`Policy Count`), 0)
+    comment: "Gross written premium per policy, USD"
+    format:
+      type: currency
+      currency_code: USD
