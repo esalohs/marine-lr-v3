@@ -1,0 +1,129 @@
+{
+  "config": {
+    "sample_questions": [
+      {
+        "id": "08c29fbdee575bd19d0783fb3c3062c1",
+        "question": [
+          "Which clients have the highest average claim severity?"
+        ]
+      },
+      {
+        "id": "43d769c96e615ebc86a075862178b1ec",
+        "question": [
+          "What is the net loss ratio for non general average claims by underwriting year?"
+        ]
+      },
+      {
+        "id": "5c20ecfd4b285492885cf3906f51d971",
+        "question": [
+          "What is the total paid loss versus outstanding loss by underwriting year?"
+        ]
+      },
+      {
+        "id": "7445d0cd13d6527f9ef7b0e6a2016810",
+        "question": [
+          "What is the gross written premium by client and underwriting year?"
+        ]
+      },
+      {
+        "id": "829a0b9897265181b46f4feb5ad21008",
+        "question": [
+          "What are the open claim counts by client?"
+        ]
+      },
+      {
+        "id": "a0f8a493fb2f513492fa9d5c34073193",
+        "question": [
+          "How much premium is written per policy on average?"
+        ]
+      },
+      {
+        "id": "d357749820c15e2eb0f7372e48a05e1f",
+        "question": [
+          "How does general average incurred loss compare to non general average by year?"
+        ]
+      },
+      {
+        "id": "e82175a659ee54599abb249d39346d79",
+        "question": [
+          "How many claims are there per underwriting year and what is the claim frequency?"
+        ]
+      },
+      {
+        "id": "f36aa9c63ad75a2daae9fa03910b8994",
+        "question": [
+          "What is the total gross incurred loss in USD by client?"
+        ]
+      },
+      {
+        "id": "fdc7644c625653e4a53c10dd681a7604",
+        "question": [
+          "What is the gross loss ratio by underwriting year?"
+        ]
+      }
+    ]
+  },
+  "data_sources": {
+    "tables": [
+      {
+        "identifier": "${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_claims"
+      },
+      {
+        "identifier": "${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_loss_ratio"
+      },
+      {
+        "identifier": "${target_catalog}.${target_schema}.mv_marine_cargo_loss_ratio_premium"
+      }
+    ]
+  },
+  "instructions": {
+    "example_question_sqls": [
+      {
+        "id": "42cc5c60d376551b86c4ce6537d78ad5",
+        "question": [
+          "What are the top 5 clients by gross incurred loss and what is their claim count and severity?"
+        ],
+        "sql": [
+          "SELECT",
+          "  `Client Name`,",
+          "  MEASURE(`Gross Incurred Loss (USD)`) AS total_incurred,",
+          "  MEASURE(`Claim Count`) AS claims,",
+          "  MEASURE(`Average Claim Severity (USD)`) AS severity",
+          "FROM `${target_catalog}`.`${target_schema}`.`mv_marine_cargo_loss_ratio_claims`",
+          "GROUP BY `Client Name`",
+          "ORDER BY total_incurred DESC",
+          "LIMIT 5"
+        ]
+      },
+      {
+        "id": "96a2c6861c205da398fc4041f44b9c5d",
+        "question": [
+          "How did the gross loss ratio change between 2024 and 2025 by client?"
+        ],
+        "sql": [
+          "SELECT",
+          "  `Client Name`,",
+          "  MEASURE(`Gross Incurred Loss (USD)`) FILTER (WHERE `Underwriting Year` = 2024) AS incurred_2024,",
+          "  MEASURE(`Gross Written Premium (USD)`) FILTER (WHERE `Underwriting Year` = 2024) AS premium_2024,",
+          "  MEASURE(`Gross Loss Ratio`) FILTER (WHERE `Underwriting Year` = 2024) AS lr_2024,",
+          "  MEASURE(`Gross Incurred Loss (USD)`) FILTER (WHERE `Underwriting Year` = 2025) AS incurred_2025,",
+          "  MEASURE(`Gross Written Premium (USD)`) FILTER (WHERE `Underwriting Year` = 2025) AS premium_2025,",
+          "  MEASURE(`Gross Loss Ratio`) FILTER (WHERE `Underwriting Year` = 2025) AS lr_2025",
+          "FROM `${target_catalog}`.`${target_schema}`.`mv_marine_cargo_loss_ratio_loss_ratio`",
+          "GROUP BY `Client Name`",
+          "ORDER BY lr_2025 DESC"
+        ]
+      }
+    ],
+    "text_instructions": [
+      {
+        "content": [
+          "For loss ratio analysis at underwriting year and client level, use the loss ratio view which pre-aggregates claims and premium. For claim-level detail (individual claims, accident dates, conveyance, claim status), use the claims view. For policy-level premium detail (inception, expiration, policy number), use the premium view.",
+          "Never sum or average the per-row ratio columns (gross_loss_ratio, net_loss_ratio) from the loss ratio view; always recompute ratios from the summed numerators and denominators using MEASURE()."
+        ],
+        "id": "c086c407da44535193c7a6669c831f49"
+      }
+    ]
+  },
+  "version": 2
+}

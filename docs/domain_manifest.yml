@@ -1,0 +1,15 @@
+domains:
+- name: marine_cargo_loss_ratio
+  subdomains:
+  - name: claims_experience
+    metric_views:
+    - mv_marine_cargo_loss_ratio_claims
+    agent: marine_cargo_loss_ratio_agent
+  - name: loss_ratio_performance
+    metric_views:
+    - mv_marine_cargo_loss_ratio_loss_ratio
+    agent: marine_cargo_loss_ratio_agent
+  - name: premium_exposure
+    metric_views:
+    - mv_marine_cargo_loss_ratio_premium
+    agent: marine_cargo_loss_ratio_agent

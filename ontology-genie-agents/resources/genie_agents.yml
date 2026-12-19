@@ -5,11 +5,10 @@
 # file_path takes precedence over serialized_space and is relative to THIS file (resources/).
 resources:
   genie_spaces:
-    ontology_agent:
-      title: Ontology Agent
-      description: Genie Agent over the domain metric views registered by the ontology-metric-views bundle.
+    marine_cargo_loss_ratio_agent:
+      title: Marine Cargo Loss Ratio
+      description: Marine cargo claims, premium and loss ratio by underwriting year, client and conveyance, gross and net of recoveries, in original currency and USD, with general average tracked separately.
       warehouse_id: ${var.warehouse_id}
       parent_path: ${var.genie_parent_path}
-      file_path: ../.rendered/ontology_agent.geniespace.json
-      # var.agent_permissions: none beyond the deploying developer in dev, CAN_RUN for `account users` elsewhere.
+      file_path: ../.rendered/marine_cargo_loss_ratio_agent.geniespace.json
       permissions: ${var.agent_permissions}
