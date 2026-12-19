@@ -2612,14 +2612,40 @@
           "GROUP BY `Client Name`",
           "ORDER BY lr_2025 DESC"
         ]
+      },
+      {
+        "id": "b1cbeccc903d453bac7bcdf7d0d2ae9d",
+        "question": [
+          "By underwriting year, show written premium next to paid and outstanding losses."
+        ],
+        "sql": [
+          "WITH p AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Gross Written Premium (USD)`) AS gwp FROM `${target_catalog}`.`${target_schema}`.`mv_marine_cargo_loss_ratio_premium` GROUP BY ALL),",
+          "c AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Paid Loss (USD)`) AS paid, MEASURE(`Outstanding Loss (USD)`) AS outstanding FROM `${target_catalog}`.`${target_schema}`.`mv_marine_cargo_loss_ratio_claims` GROUP BY ALL)",
+          "SELECT p.uw_year AS underwriting_year, p.gwp AS gross_written_premium_usd, COALESCE(c.paid, 0) AS paid_usd, COALESCE(c.outstanding, 0) AS outstanding_usd",
+          "FROM p LEFT JOIN c ON p.uw_year = c.uw_year",
+          "ORDER BY p.uw_year"
+        ]
+      },
+      {
+        "id": "be21269e15e140dfbb8d32c794186dcf",
+        "question": [
+          "For each client, compare the number of open claims with the number of policies written."
+        ],
+        "sql": [
+          "WITH p AS (SELECT `Client Party ID` AS client_party_id, `Client Name` AS client_name, MEASURE(`Policy Count`) AS policies FROM `${target_catalog}`.`${target_schema}`.`mv_marine_cargo_loss_ratio_premium` WHERE `Client Party ID` IS NOT NULL GROUP BY ALL),",
+          "c AS (SELECT `Client Party ID` AS client_party_id, MEASURE(`Open Claim Count`) AS open_claims FROM `${target_catalog}`.`${target_schema}`.`mv_marine_cargo_loss_ratio_claims` GROUP BY ALL)",
+          "SELECT p.client_name, p.policies AS policy_count, COALESCE(c.open_claims, 0) AS open_claim_count",
+          "FROM p LEFT JOIN c ON p.client_party_id = c.client_party_id",
+          "ORDER BY open_claim_count DESC, p.client_name"
+        ]
       }
     ],
     "text_instructions": [
       {
         "content": [
           "For loss ratio analysis at underwriting year and client level, use the loss ratio view which pre-aggregates claims and premium. For claim-level detail (individual claims, accident dates, conveyance, claim status), use the claims view. For policy-level premium detail (inception, expiration, policy number), use the premium view.",
-          "Never sum or average the per-row ratio columns (gross_loss_ratio, net_loss_ratio) from the loss ratio view; always recompute ratios from the summed numerators and denominators using MEASURE().",
-          "For top-N or largest/biggest/most questions, order by the measure descending and use LIMIT N; do not use RANK() or other window functions, which return extra rows on ties."
+          "For top-N or largest/biggest/most questions, order by the measure descending and use LIMIT N; do not use RANK() or other window functions, which return extra rows on ties. 'Largest' or 'most' for a dimension (for example the largest client party IDs) means largest by the measure, never by the dimension value; break ties on the measure by the dimension ascending.",
+          "Return only the columns the question asks for: do not add numerator or denominator columns (incurred, premium, claim or policy counts) next to a ratio measure unless the question asks to show them."
         ],
         "id": "c086c407da44535193c7a6669c831f49"
       }

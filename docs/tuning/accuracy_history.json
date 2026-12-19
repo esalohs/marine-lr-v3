@@ -63,5 +63,73 @@
       "correct": 105,
       "n": 130
     }
+  },
+  {
+    "changes": [
+      {
+        "description": "loss_ratio view comment: steer claims-only questions to claims view; steer population splits to this view by Claim Population; never ILIKE on Claim Population",
+        "layer": "metric_view",
+        "step": 1
+      },
+      {
+        "description": "claims view comment: steer claims-only questions here; loss_ratio view when premium also needed; GA/non-GA filtered measures redirect to loss_ratio Claim Population",
+        "layer": "metric_view",
+        "step": 1
+      },
+      {
+        "description": "premium Valuation Date comment: group by Valuation Date and show premium alongside it",
+        "layer": "metric_view",
+        "step": 1
+      },
+      {
+        "description": "Net Loss Ratio comment: when asked whether net and gross differ, return only the two ratios and difference",
+        "layer": "metric_view",
+        "step": 1
+      },
+      {
+        "description": "Claim Population comment: never ILIKE, exact values only",
+        "layer": "metric_view",
+        "step": 1
+      },
+      {
+        "description": "Revised top-N instruction: 'largest' means by measure, ties broken by dimension ascending (fix 9a)",
+        "layer": "agent",
+        "step": 9
+      },
+      {
+        "description": "Removed 'never sum/average ratio columns; always recompute using MEASURE()' sentence (fix 9b, reverted the instruction)",
+        "layer": "agent",
+        "step": 9
+      },
+      {
+        "description": "Added 'return only the columns the question asks for' instruction (fix 1e, promoted to agent step 9)",
+        "layer": "agent",
+        "step": 9
+      },
+      {
+        "description": "Added cross-view example SQL: premium + paid/outstanding by underwriting year (fix 10a)",
+        "layer": "agent",
+        "step": 10
+      },
+      {
+        "description": "Added cross-view example SQL: open claims vs policies by client (fix 10b)",
+        "layer": "agent",
+        "step": 10
+      }
+    ],
+    "eval_run_id": "01f1fbe1473217abae28d5477b3d3bd1",
+    "holdout": {
+      "accuracy": 0.8947368421052632,
+      "correct": 34,
+      "n": 38
+    },
+    "iteration": 2,
+    "label": "iteration_02",
+    "started_at": "2026-12-19T19:56:07+00:00",
+    "tuning": {
+      "accuracy": 0.7076923076923077,
+      "correct": 92,
+      "n": 130
+    }
   }
 ]

@@ -143,3 +143,20 @@ Step 10 (example SQL) changes in this plan:
 | x-016 | Same as x-027 |
 | x-012 | Same as x-027; also step 1 comment distinguishing frequency from share tried above |
 | x-043 | Same as x-027 |
+
+## Outcomes (iteration 2)
+
+**Overall: NET REGRESSION. Tuning 70.8% (92/130), down 10.0pp from 80.8%. Holdout 89.5% (34/38), down 5.3pp. 9 fixed, 22 regressed.**
+
+| Fix | Status | Outcome |
+|---|---|---|
+| 1a (loss_ratio view comment: use claims view for claims-only) | applied | **HARMFUL**: caused 8 regressions (b-008, b-015, b-023, a-024, a-040, x-003, x-024, x-040) where Genie picked the wrong view. Revert in plan 03. |
+| 1b (Claim Population ILIKE warning) | applied | **HARMFUL**: despite the warning, Genie now uses ILIKE more (5 regressions: a-031, a-037, a-065, x-009, x-051). Simplify in plan 03. |
+| 1c (loss_ratio view: split by Claim Population not filtered measures) | applied | Helped b-009 (fixed). Keep. |
+| 1d (Net Loss Ratio: return only ratios and difference) | applied | Helped a-068 (fixed). Keep. |
+| 1e (agent instruction: return only columns asked for) | applied | **HARMFUL**: caused 4 regressions (a-059, a-066, a-065, x-051) where expected answers include building-block columns. Remove in plan 03. |
+| 1f (Valuation Date: show premium alongside) | applied | Helped b-038 (fixed). Keep. |
+| 9a (top-N: largest means by measure, ties by dimension) | applied | Helped b-041 (fixed). Keep. |
+| 9b (remove "never recompute ratios" sentence) | applied | **HARMFUL**: contributed to 5 cross-view regressions (x-004, x-005, x-007, x-011, x-035). Restore in plan 03. |
+| 10a (cross-view example SQL: premium + losses by year) | applied | Helped x-013 (fixed). Keep. |
+| 10b (cross-view example SQL: claims vs policies by client) | applied | No measurable effect yet. Keep. |

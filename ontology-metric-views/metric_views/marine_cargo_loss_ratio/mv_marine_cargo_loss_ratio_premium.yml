@@ -75,7 +75,7 @@ dimensions:
     comment: "Whether the policy's premium is attributed to a client (10 policies are not)"
   - name: Valuation Date
     expr: source.valuation_date
-    comment: "Valuation (as at) date of the premium figures"
+    comment: "Valuation (as at) date of the premium figures; when asked as at what date premium is valued, group by Valuation Date and show Gross Written Premium (USD) alongside it"
     format:
       type: date
       date_format: year_month_day
