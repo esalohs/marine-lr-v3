@@ -16,7 +16,7 @@ questions:
     finding: fct_claim_financial grouped by client, underwriting year and native currency reproduces the control exactly (largest key difference 0.00); no mismatch groups.
     recommended: accept
     affects: [fct_claim_financial, Gate 2 reconciliation]
-    answer: null
+    answer: accept
   - id: uw_2026_zero_loss_ratio
     type: finding
     question: Accept a gross loss ratio of 0 (not null) for underwriting year 2026, which has premium but no claims?
@@ -25,9 +25,9 @@ questions:
     finding: The ratio is arithmetically correct; it only affects how a year with no claims is shown. Metric views recompute ratios from numerator and denominator.
     recommended: accept
     affects: [loss_ratio_by_year_client, metric views]
-    answer: null
+    answer: accept
 sign_off:
-  approve: null
-  answered_by: null
-  answered_on: null
-  comment: null
+  approve: true
+  answered_by: ethan.lee@databricks.com
+  answered_on: "2026-12-19"
+  comment: "All recommendations accepted."
