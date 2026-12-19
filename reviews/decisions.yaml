@@ -196,3 +196,30 @@ decisions:
     gate: design
     round: 1
     file: reviews/gate1-design/round-1/questions.yaml
+# Gate 2 (data) round 1 recorded by session G2, build run 355459997171461 (sheet from build run 998160774028158); signed off by ethan.lee@databricks.com on 2026-12-19: All recommendations accepted.
+- id: client_incurred_claims_reconciled
+  question: Accept the reconciliation of the published tables against the authoritative control client_incurred_claims?
+  answer: accept
+  answered_by: ethan.lee@databricks.com
+  answered_on: '2026-12-19'
+  affects:
+  - fct_claim_financial
+  - Gate 2 reconciliation
+  source:
+    kind: review
+    gate: data
+    round: 1
+    file: reviews/gate2-data/round-1/questions.yaml
+- id: uw_2026_zero_loss_ratio
+  question: Accept a gross loss ratio of 0 (not null) for underwriting year 2026, which has premium but no claims?
+  answer: accept
+  answered_by: ethan.lee@databricks.com
+  answered_on: '2026-12-19'
+  affects:
+  - loss_ratio_by_year_client
+  - metric views
+  source:
+    kind: review
+    gate: data
+    round: 1
+    file: reviews/gate2-data/round-1/questions.yaml
