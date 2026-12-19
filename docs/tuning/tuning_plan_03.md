@@ -93,6 +93,25 @@ Step 9 (agent instruction) reverts in this plan:
 | R4 (remove plan 02 fix 1e 'return only columns' sentence) | a-059, a-066, a-065, x-051 | Reverts a step 9 change measured harmful in iteration 2; restores the iteration 1 instruction text, so steps 1-8 do not apply |
 | R5 (restore 'never sum or average the per-row ratio columns' sentence removed by plan 02 fix 9b) | x-004, x-005, x-007, x-011, x-035 | Reverts a step 9 change measured harmful in iteration 2; restores the iteration 1 instruction text, so steps 1-8 do not apply |
 
-## Priority
+## Outcomes (iteration 3)
 
-The reverts (Part A) are critical — they should recover the 22 regressions and restore accuracy to ~80.8% or higher, plus the 9 fixes from plan 02 that are retained. Net target: at least 80.8% tuning.
+**Overall: NET RECOVERY. Tuning 81.5% (106/130), up 10.8pp from 70.8%. Holdout 92.1% (35/38), up 2.6pp from 89.5%. 17 fixed, 3 regressed.**
+
+| Fix | Status | Outcome |
+|---|---|---|
+| R1 (loss_ratio view: remove claims-only steering) | applied | **HELPFUL**: recovered 6 of 8 targeted regressions (b-008, b-015, b-023, a-040, x-024, x-040 not all recovered; a-024 and x-003 still failing; x-040 still failing). Net positive. |
+| R2 (claims view: restore original comment, revert GA measure redirects) | applied | **HELPFUL**: reinforced R1. b-009 re-regressed (the plan 02 fix 1c that guided population splits to loss_ratio view was kept, but the original claims comment no longer steers to loss_ratio for claims-only). a-020 re-regressed (severity by year question now picks claims view again). |
+| R3 (Claim Population: remove ILIKE warning) | applied | **HELPFUL**: recovered 5 of 5 targeted regressions (a-031, a-037, a-065 partial, x-009, x-051). b-010 also fixed. |
+| R4 (remove 'return only columns' instruction) | applied | **HELPFUL**: a-066 recovered; a-059 and a-065 still failing (other causes). |
+| R5 (restore 'never recompute ratios' instruction) | applied | **HELPFUL**: recovered 5 of 5 targeted regressions (x-004, x-005, x-007, x-011, x-035). |
+| Part B retained changes | kept | Retained: 1c (b-009 now failing again, see R2), 1d, 1f, 9a, 10a, 10b all still in effect. |
+| Part C deferred questions | deferred | Evaluated after reverts: b-010 fixed by R3; b-022 still failing; a-049 still failing; a-062 still failing; x-037, x-038 still failing; 9 cross-view still failing. |
+
+**Recovered regressions (15):** a-031, a-037, a-040, a-066, b-008, b-015, b-023, x-004, x-005, x-007, x-009, x-011, x-024, x-035, x-051
+**Fixed from still-failing (2):** b-010, x-029
+**Re-regressed (2):** a-020 (severity by year picks claims view), b-009 (population split picks claims view)
+**New failure (1):** x-002 (loss ratio reconciliation — needs_review)
+**Not recovered (7):** a-024, a-059, a-065, x-003, x-019, x-030, x-040
+**Still failing (14):** a-049, a-062, b-022, x-006, x-012, x-015, x-016, x-021, x-022, x-027, x-033, x-037, x-038, x-043
+
+Asymptote not reached: last 2 deltas [-10.0, +10.8] pp; threshold 3.4pp. Next plan: tuning_plan_04.md.

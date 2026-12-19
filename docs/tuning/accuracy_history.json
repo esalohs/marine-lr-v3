@@ -131,5 +131,48 @@
       "correct": 92,
       "n": 130
     }
+  },
+  {
+    "changes": [
+      {
+        "description": "Revert R1: loss_ratio view comment \u2014 removed claims-only steering, replaced with 'use it for any question that groups claims, premium, loss ratios or frequency by year, client or population'",
+        "layer": "metric_view",
+        "step": 1
+      },
+      {
+        "description": "Revert R2: claims view comment \u2014 restored original 'for claim counts or severity by year use the loss ratio view'; removed GA measure redirect comments",
+        "layer": "metric_view",
+        "step": 1
+      },
+      {
+        "description": "Revert R3: Claim Population comment \u2014 removed explicit ILIKE warning sentence",
+        "layer": "metric_view",
+        "step": 1
+      },
+      {
+        "description": "Revert R4: removed 'return only columns the question asks for' instruction",
+        "layer": "agent",
+        "step": 9
+      },
+      {
+        "description": "Revert R5: restored 'Never sum or average the per-row ratio columns; always recompute ratios from the summed numerators and denominators using MEASURE()' instruction",
+        "layer": "agent",
+        "step": 9
+      }
+    ],
+    "eval_run_id": "01f1fbf0a0371633b6f71cb521b16c1f",
+    "holdout": {
+      "accuracy": 0.9210526315789473,
+      "correct": 35,
+      "n": 38
+    },
+    "iteration": 3,
+    "label": "iteration_03",
+    "started_at": "2026-12-19T21:10:12+00:00",
+    "tuning": {
+      "accuracy": 0.8153846153846154,
+      "correct": 106,
+      "n": 130
+    }
   }
 ]

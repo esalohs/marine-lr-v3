@@ -2,7 +2,7 @@
 # Grain: one row of source = underwriting year x client x population (loss_ratio_by_year_client, pre-aggregated by de_pipeline).
 # Ratios are recomputed from summed numerators and denominators; the per-row ratio columns are never aggregated.
 version: 1.1
-comment: "Marine cargo loss ratio by underwriting year (policy inception year), client and claim population. Headline loss ratio is gross incurred over gross written premium (premium as recorded, a proxy for earned premium); net loss ratio is also shown and equals gross while no recoveries are recorded. Amounts in USD (ECLIPSE FX). The general average population carries no premium (premium sits on the non general average rows), so its ratios are null; 2026 has premium and no claims, so its loss ratio is 0. Ratio measures (Gross Loss Ratio, Net Loss Ratio, Claim Frequency) are fractions: select MEASURE() of the ratio measure directly, never recompute it from incurred and premium and never multiply it by 100. This view keeps every underwriting year with premium, including 2026 with 0 claims: use it when a question combines claims with premium, policy count, a loss ratio or claim frequency. For claims-only questions by underwriting year (incurred, claim count or severity with no premium measure) use the claims view, which lists only years with claims. To split incurred, claims or loss ratio between general average and other claims, group this view by Claim Population and select Gross Incurred Loss (USD), not the claims view's General Average / Non General Average filtered measures."
+comment: "Marine cargo loss ratio by underwriting year (policy inception year), client and claim population. Headline loss ratio is gross incurred over gross written premium (premium as recorded, a proxy for earned premium); net loss ratio is also shown and equals gross while no recoveries are recorded. Amounts in USD (ECLIPSE FX). The general average population carries no premium (premium sits on the non general average rows), so its ratios are null; 2026 has premium and no claims, so its loss ratio is 0. Ratio measures (Gross Loss Ratio, Net Loss Ratio, Claim Frequency) are fractions: select MEASURE() of the ratio measure directly, never recompute it from incurred and premium and never multiply it by 100. This view keeps every underwriting year with premium, including 2026 with 0 claims, so use it for any question that groups claims, premium, loss ratios or frequency by year, client or population."
 
 source: ${source_catalog}.${source_schema}.loss_ratio_by_year_client
 
@@ -25,7 +25,7 @@ dimensions:
       - UW Year
   - name: Claim Population
     expr: CASE WHEN source.population = 'general_average' THEN 'General Average' ELSE 'Non General Average' END
-    comment: "General average claims tracked as their own population; premium is on Non General Average. Group by this dimension to split incurred, claims or loss ratio between the populations; filter with = 'General Average' or = 'Non General Average' (exact values); never ILIKE or LIKE '%General Average%', which matches both values"
+    comment: "General average claims tracked as their own population; premium is on Non General Average. Group by this dimension to split incurred, claims or loss ratio between the populations; filter with = 'General Average' or = 'Non General Average' (exact values)"
     synonyms:
       - GA population
   - name: Client Name
