@@ -2664,6 +2664,20 @@
           "FROM p FULL OUTER JOIN c ON p.currency = c.currency",
           "ORDER BY currency"
         ]
+      },
+      {
+        "id": "f4a1c0d2e3b5467a8c9d0e1f2a3b4c5f",
+        "question": [
+          "For each client, show written premium and gross incurred loss, keeping only clients whose incurred loss is more than a quarter of their premium."
+        ],
+        "sql": [
+          "WITH p AS (SELECT `Client Party ID` AS client_party_id, `Client Name` AS client_name, MEASURE(`Gross Written Premium (USD)`) AS gwp FROM `${target_catalog}`.`${target_schema}`.`mv_marine_cargo_loss_ratio_premium` WHERE `Client Party ID` IS NOT NULL GROUP BY ALL),",
+          "c AS (SELECT `Client Party ID` AS client_party_id, MEASURE(`Gross Incurred Loss (USD)`) AS incurred FROM `${target_catalog}`.`${target_schema}`.`mv_marine_cargo_loss_ratio_claims` GROUP BY ALL)",
+          "SELECT p.client_name, p.gwp AS gross_written_premium_usd, COALESCE(c.incurred, 0) AS gross_incurred_usd",
+          "FROM p LEFT JOIN c ON p.client_party_id = c.client_party_id",
+          "WHERE COALESCE(c.incurred, 0) > 0.25 * p.gwp",
+          "ORDER BY gross_incurred_usd DESC"
+        ]
       }
     ],
     "text_instructions": [

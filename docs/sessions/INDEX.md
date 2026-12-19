@@ -2,6 +2,7 @@
 
 One line per session summary, newest first. Maintained by the wave integrator.
 
+* 2026-12-19 | wave 12 | session 16 | Tuning Iteration 5 (Conditional, MV-First) | edit | pass | [2026-12-19_w12-16-tuning-iteration-5.md](2026-12-19_w12-16-tuning-iteration-5.md)
 * 2026-12-19 | wave 11 | session 15 | Tuning Iteration 4 (MV-First) | edit | pass | [2026-12-19_w11-15-tuning-iteration-4.md](2026-12-19_w11-15-tuning-iteration-4.md)
 * 2026-12-19 | wave 10 | session 14 | Tuning Iteration 3 (MV-First) | edit | pass | [2026-12-19_w10-14-tuning-iteration-3.md](2026-12-19_w10-14-tuning-iteration-3.md)
 * 2026-12-19 | wave 9 | session 13 | Tuning Iteration 2 (MV-First) | edit | pass | [2026-12-19_w9-13-tuning-iteration-2.md](2026-12-19_w9-13-tuning-iteration-2.md)

@@ -25,7 +25,7 @@ dimensions:
       - UW Year
   - name: Claim Population
     expr: CASE WHEN source.population = 'general_average' THEN 'General Average' ELSE 'Non General Average' END
-    comment: "General average claims tracked as their own population; premium is on Non General Average. The General Average population carries no premium, so its Gross Loss Ratio and Net Loss Ratio are null. To split incurred, claims or loss ratio between general average and other claims, group this view by Claim Population and select the unfiltered measures (Gross Incurred Loss, Claim Count), not the claims view's filtered measures. Filter with = 'General Average' or = 'Non General Average' (exact values)"
+    comment: "General average claims tracked as their own population; premium is on Non General Average. Group by this dimension to split incurred, claims or loss ratio between the populations; filter with = 'General Average' or = 'Non General Average' (exact values, do not use ILIKE)"
     synonyms:
       - GA population
   - name: Client Name
@@ -39,7 +39,7 @@ dimensions:
     comment: "Insured client party identifier; null for unattributed premium"
   - name: Global Party ID
     expr: client.global_party_id
-    comment: "Global party grouping approved client name variants. Use Client Name (joined from dim_client) for display; Global Party ID groups variants but is an internal identifier"
+    comment: "Global party grouping approved client name variants"
   - name: Client Attribution
     expr: CASE WHEN source.client_party_id IS NULL THEN 'Unattributed' ELSE 'Attributed' END
     comment: "Whether the row is attributed to a client"

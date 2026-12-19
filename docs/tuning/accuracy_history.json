@@ -227,5 +227,43 @@
       "correct": 103,
       "n": 130
     }
+  },
+  {
+    "changes": [
+      {
+        "description": "Revert R1: removed fix 1a sentence 'For average claim severity by underwriting year, use the loss ratio view (it includes years with 0 claims)' from claims view comment",
+        "layer": "metric_view",
+        "step": 1
+      },
+      {
+        "description": "Revert R2: simplified Claim Population comment on loss_ratio view \u2014 shorter text with 'do not use ILIKE', removed GA/null/filtered-measures text",
+        "layer": "metric_view",
+        "step": 1
+      },
+      {
+        "description": "Revert R3: restored original Global Party ID comment, removed 'Use Client Name for display' addition",
+        "layer": "metric_view",
+        "step": 1
+      },
+      {
+        "description": "Fix 10e: cross-view example SQL \u2014 premium + incurred by client with HAVING filter (premium view + claims view by Client Party ID)",
+        "layer": "agent",
+        "step": 10
+      }
+    ],
+    "eval_run_id": "01f1fbff058c1d8f9d7538aa8f00ae77",
+    "holdout": {
+      "accuracy": 0.868421052631579,
+      "correct": 33,
+      "n": 38
+    },
+    "iteration": 5,
+    "label": "iteration_05",
+    "started_at": "2026-12-19T22:53:35+00:00",
+    "tuning": {
+      "accuracy": 0.8,
+      "correct": 104,
+      "n": 130
+    }
   }
 ]
