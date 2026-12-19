@@ -2638,6 +2638,32 @@
           "FROM p LEFT JOIN c ON p.client_party_id = c.client_party_id",
           "ORDER BY open_claim_count DESC, p.client_name"
         ]
+      },
+      {
+        "id": "f4a1c0d2e3b5467a8c9d0e1f2a3b4c5d",
+        "question": [
+          "By underwriting year, how many policies were written, how many claims arose, what share of policies had a claim, and how does the average premium per policy compare with the average claim cost?"
+        ],
+        "sql": [
+          "WITH p AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Policy Count`) AS policies, MEASURE(`Average Premium per Policy (USD)`) AS avg_premium FROM `${target_catalog}`.`${target_schema}`.`mv_marine_cargo_loss_ratio_premium` GROUP BY ALL),",
+          "c AS (SELECT `Underwriting Year` AS uw_year, MEASURE(`Claim Count`) AS claims, MEASURE(`Policies With Claims`) AS policies_with_claims, MEASURE(`Average Claim Severity (USD)`) AS avg_severity FROM `${target_catalog}`.`${target_schema}`.`mv_marine_cargo_loss_ratio_claims` GROUP BY ALL)",
+          "SELECT p.uw_year AS underwriting_year, p.policies AS policy_count, COALESCE(c.claims, 0) AS claim_count, COALESCE(c.policies_with_claims, 0) / NULLIF(p.policies, 0) AS share_of_policies_with_claims, p.avg_premium AS avg_premium_per_policy_usd, c.avg_severity AS avg_claim_severity_usd",
+          "FROM p LEFT JOIN c ON p.uw_year = c.uw_year",
+          "ORDER BY p.uw_year"
+        ]
+      },
+      {
+        "id": "f4a1c0d2e3b5467a8c9d0e1f2a3b4c5e",
+        "question": [
+          "For each currency, compare premium written in that currency with incurred loss in the same currency, in native amounts."
+        ],
+        "sql": [
+          "WITH p AS (SELECT `Premium Currency` AS currency, MEASURE(`Gross Written Premium (Premium Currency)`) AS premium_native FROM `${target_catalog}`.`${target_schema}`.`mv_marine_cargo_loss_ratio_premium` GROUP BY ALL),",
+          "c AS (SELECT `Claim Currency` AS currency, MEASURE(`Gross Incurred Loss (Native Currency)`) AS incurred_native FROM `${target_catalog}`.`${target_schema}`.`mv_marine_cargo_loss_ratio_claims` GROUP BY ALL)",
+          "SELECT COALESCE(p.currency, c.currency) AS currency, COALESCE(p.premium_native, 0) AS gross_written_premium_native, COALESCE(c.incurred_native, 0) AS gross_incurred_native",
+          "FROM p FULL OUTER JOIN c ON p.currency = c.currency",
+          "ORDER BY currency"
+        ]
       }
     ],
     "text_instructions": [
@@ -2645,7 +2671,8 @@
         "content": [
           "For loss ratio analysis at underwriting year and client level, use the loss ratio view which pre-aggregates claims and premium. For claim-level detail (individual claims, accident dates, conveyance, claim status), use the claims view. For policy-level premium detail (inception, expiration, policy number), use the premium view.",
           "For top-N or largest/biggest/most questions, order by the measure descending and use LIMIT N; do not use RANK() or other window functions, which return extra rows on ties. 'Largest' or 'most' for a dimension (for example the largest client party IDs) means largest by the measure, never by the dimension value; break ties on the measure by the dimension ascending.",
-          "Never sum or average the per-row ratio columns (gross_loss_ratio, net_loss_ratio) from the loss ratio view; always recompute ratios from the summed numerators and denominators using MEASURE()."
+          "Never sum or average the per-row ratio columns (gross_loss_ratio, net_loss_ratio) from the loss ratio view; always recompute ratios from the summed numerators and denominators using MEASURE().",
+          "When comparing one named client (or group) to 'the rest', 'all others' or 'everyone else', use a CASE expression on Client Name to create two groups, then compute the measure for each group. Do not use separate filtered queries."
         ],
         "id": "c086c407da44535193c7a6669c831f49"
       }

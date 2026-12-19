@@ -174,5 +174,58 @@
       "correct": 106,
       "n": 130
     }
+  },
+  {
+    "changes": [
+      {
+        "description": "Fix 1a: claims view comment strengthened: 'For average claim severity by underwriting year, use the loss ratio view (it includes years with 0 claims)'",
+        "layer": "metric_view",
+        "step": 1
+      },
+      {
+        "description": "Fix 1b: loss_ratio Claim Population comment: GA population carries no premium so ratios are null; group by Claim Population for population splits using unfiltered measures",
+        "layer": "metric_view",
+        "step": 1
+      },
+      {
+        "description": "Fix 1c: loss_ratio Claim Population comment: GA premium is null (covered by 1b)",
+        "layer": "metric_view",
+        "step": 1
+      },
+      {
+        "description": "Fix 1d: loss_ratio Global Party ID comment: 'Use Client Name for display; Global Party ID groups variants but is an internal identifier'",
+        "layer": "metric_view",
+        "step": 1
+      },
+      {
+        "description": "Fix 9a: instruction to use CASE expression on Client Name for 'the rest'/'all others' comparisons (exhaustion record in plan)",
+        "layer": "agent",
+        "step": 9
+      },
+      {
+        "description": "Fix 10c: cross-view example SQL: premium + claim frequency/share by underwriting year (premium view + claims view)",
+        "layer": "agent",
+        "step": 10
+      },
+      {
+        "description": "Fix 10d: cross-view example SQL: premium + incurred by native currency (premium view + claims view)",
+        "layer": "agent",
+        "step": 10
+      }
+    ],
+    "eval_run_id": "01f1fbf79a1214efa2cc1be4c652a723",
+    "holdout": {
+      "accuracy": 0.9210526315789473,
+      "correct": 35,
+      "n": 38
+    },
+    "iteration": 4,
+    "label": "iteration_04",
+    "started_at": "2026-12-19T22:00:28+00:00",
+    "tuning": {
+      "accuracy": 0.7923076923076923,
+      "correct": 103,
+      "n": 130
+    }
   }
 ]

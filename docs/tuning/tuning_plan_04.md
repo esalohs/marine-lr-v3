@@ -1,8 +1,10 @@
-# Tuning plan 04
+# Tuning plan 04 — APPLIED (iteration 4)
 
 **Iteration 3 tuning accuracy:** 81.5% (106/130) — UP 10.8pp from 70.8% (reverts recovered 15 regressions)
 **Tuning failures:** 24 / 130 (3 regressions + 7 not recovered from iter 2 + 14 still failing)
 **Holdout accuracy:** 92.1% (35/38) — UP 2.6pp from 89.5%
+
+**Iteration 4 result:** Tuning 79.2% (103/130) DOWN 2.3pp; Holdout 92.1% (35/38) FLAT. Net regression: 5 fixed, 8 regressed. See iterations/04.md.
 
 The reverts in plan 03 were effective: 15 of 22 regressions recovered, 2 previously stuck questions fixed (b-010, x-029). Three new regressions appeared (a-020, b-009 re-regressed from lost plan 02 fixes; x-002 new). The largest remaining group is cross-view joins (13 questions).
 
@@ -157,3 +159,20 @@ Step 10 (example SQL) changes in this plan:
 ## Priority
 
 Fixes 1a-1b (re-regressions) and 10c-10d (cross-view examples) are the highest priority. Fix 9a (comparison pattern) addresses a persistent failure. Comment fixes 1c-1d target specific view choice issues. Remaining deferred questions should be re-evaluated after these changes.
+
+## Outcomes
+
+| Fix | Status | Outcome |
+|---|---|---|
+| 1a (claims view severity steering) | applied | HARMFUL: a-006 regressed (claims-by-year steered to loss_ratio view, picks up 2026 with 0 claims) |
+| 1b (Claim Population GA/null/split) | applied | MIXED: b-009 not recovered; x-009 regressed (ILIKE on Claim Population triggered by explicit GA text); a-031, x-051 regressed (try_divide 100x pattern) |
+| 1c (Claim Population GA premium null) | applied | Merged into 1b; a-065 not fixed |
+| 1d (Global Party ID display comment) | applied | NEUTRAL: a-049 not fixed (still picks Global Party ID) |
+| 9a (CASE comparison instruction) | applied | NEUTRAL: b-022 not fixed (still fails), no regressions from this instruction |
+| 10c (cross-view frequency/share example) | applied | HELPFUL: x-012, x-043 fixed |
+| 10d (cross-view by currency example) | applied | HELPFUL: x-030 not fixed but x-003 fixed |
+| Deferred (1e, 1f, 1g, 1h, 1i) | not applied | Deferred to re-evaluate |
+
+**Fixed (5 tuning):** x-002, x-003, x-012, x-038, x-043
+**Regressed (8 tuning):** a-006, a-031, a-066, b-023, b-046, x-009, x-029, x-051
+**Reverts needed in plan 05:** 1a (claims severity steering), 1b partial (GA/null text that triggers ILIKE and try_divide)
