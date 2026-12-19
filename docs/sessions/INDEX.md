@@ -2,6 +2,7 @@
 
 One line per session summary, newest first. Maintained by the wave integrator.
 
+* 2026-12-19 | wave d4 | session G1 | Record Gate 1 answers | edit | blocked | [2026-12-19_wd4-G1-record-gate1.md](2026-12-19_wd4-G1-record-gate1.md)
 * 2026-12-18 | wave d3 | session 23 | Design and Gate 1 review package | edit | pass | [2026-12-18_wd3-23-design-package.md](2026-12-18_wd3-23-design-package.md)
 * 2026-12-18 | wave d2 | session 22 | Cross-system join proofs | edit | pass | [2026-12-18_wd2-22-join-proofs.md](2026-12-18_wd2-22-join-proofs.md)
 * 2026-12-18 | wave d2 | session 04 | Deep EDA | edit | pass | [2026-12-18_wd2-04-deep-eda.md](2026-12-18_wd2-04-deep-eda.md)
